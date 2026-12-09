@@ -163,6 +163,7 @@
 	let closing = false;
 	const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 	const EASE = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
+	const CLOSE_MS = 240; // keep in step with the backdrop's fade-out in the CSS
 	const cardEl = (i: number) => track.children[i] as HTMLElement | undefined;
 
 	/** the transform that lays the panel exactly over `el` */
@@ -189,21 +190,22 @@
 		closing = true;
 		const el = cardEl(openIdx);
 		if (!reduced() && panel && el) {
-			// and folds back into it: the content clears first, then the empty frame glides down
-			// onto the card and only fades in the last stretch, so it lands rather than vanishes
-			dialog.classList.add('closing'); // the backdrop fades out alongside (see CSS)
+			// and folds back into it: one short, eased move where the content, the frame and the
+			// backdrop all finish together. The frame is fully transparent before it reaches the
+			// card, so nothing lingers over it, and the dialog closes on the very next frame.
+			dialog.classList.add('closing'); // backdrop fade, same duration (see CSS)
 			const body = panel.querySelector<HTMLElement>('.sheet-body');
 			const top = panel.querySelector<HTMLElement>('.sheet-top');
-			for (const n of [body, top]) n?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: 'ease-out', fill: 'forwards' });
-			if (body) body.style.visibility = 'hidden'; // stop the big flowchart repainting under the animation
+			for (const n of [body, top]) n?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 90, easing: 'linear', fill: 'forwards' });
 			panel.style.willChange = 'transform, opacity';
 			await panel.animate(
 				[
 					{ transform: 'none', opacity: 1 },
-					{ opacity: 1, offset: 0.7 },
+					{ opacity: 0.85, offset: 0.35 },
+					{ opacity: 0, offset: 0.85 },
 					{ transform: over(el), opacity: 0 }
 				],
-				{ duration: 440, delay: 60, easing: 'cubic-bezier(0.32, 0.72, 0, 1)', fill: 'forwards' }
+				{ duration: CLOSE_MS, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'forwards' }
 			).finished;
 		}
 		dialog.close();
@@ -558,7 +560,7 @@
 		animation: fade 0.35s ease;
 	}
 	.sheet:global(.closing)::backdrop {
-		animation: fade-out 0.5s ease 0.05s forwards;
+		animation: fade-out 0.24s cubic-bezier(0.4, 0, 0.2, 1) forwards; /* = CLOSE_MS */
 	}
 	@keyframes fade-out {
 		to {
