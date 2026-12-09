@@ -17,9 +17,10 @@ Free on Cloudflare's Workers plan.
    npx wrangler deploy
    ```
    Put your site's real origin in `ALLOWED_ORIGINS` in `wrangler.toml` before deploying.
-4. **Point the site at it.** In the portfolio root create `.env` with
-   `VITE_NOW_PLAYING_URL=https://pk-now-playing.<your-subdomain>.workers.dev`
-   and rebuild (`npm run build`).
+4. **Point the site at it.** The deployed address is the default in `src/lib/music.ts`
+   (`DEPLOYED_WORKER`). To use a different one, set `VITE_NOW_PLAYING_URL` in `.env` (local) or in
+   the host's environment variables, and rebuild. Never put the Spotify credentials there: `VITE_`
+   variables end up in the public JavaScript.
 
-Until step 4 the site shows the `FALLBACK_TRACK` from `src/lib/music.ts` as "last spun".
+If the worker can't be reached the site shows the `FALLBACK_TRACK` from `src/lib/music.ts` as "last spun".
 The 30-second previews don't need any of this: they come from Apple's public iTunes Search API.

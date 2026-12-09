@@ -311,7 +311,6 @@
 							{#key openIdx}
 								<Flowchart chart={current.chart} uid="fcx{openIdx}" big />
 							{/key}
-							<figcaption class="mono">each loop is a different input taking its own path through the chart</figcaption>
 						</figure>
 
 						<div class="explain">
@@ -654,16 +653,9 @@
 		position: sticky;
 		top: 0;
 		margin: 0;
-		padding: 1.5rem 1.5rem 1.1rem;
+		padding: 1.5rem;
 		background: var(--surface);
 		border: 1px solid var(--line);
-	}
-	.chart figcaption {
-		margin-top: 1.1rem;
-		padding-top: 0.8rem;
-		border-top: 1px solid var(--line-soft);
-		font-size: var(--fs-tag);
-		color: var(--text-faint);
 	}
 	.desc {
 		margin: 0 0 1.5rem;

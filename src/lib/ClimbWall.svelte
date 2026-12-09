@@ -325,8 +325,8 @@
 			canvas.height = Math.round(H * dpr);
 			const mobile = W < 760;
 			// desktop: the climb fills the left ~52% and the role card sits on the right;
-			// mobile: the climb fills the top ~40% and the role card sits below
-			focus = mobile ? { x: 0, y: 0, w: W, h: H * 0.4 } : { x: 0, y: 0, w: W * 0.52, h: H };
+			// mobile: the wall gets its own box above the role card, and the climb fills all of it
+			focus = mobile ? { x: 0, y: 0, w: W, h: H } : { x: 0, y: 0, w: W * 0.52, h: H };
 			// the climber stands about 40% of the climbing area's height
 			k = Math.max(0.42, Math.min(1.35, (focus.h * 0.42) / 230, focus.w / 380));
 		}

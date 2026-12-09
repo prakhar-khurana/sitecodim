@@ -197,7 +197,9 @@
 
 	<div class="track" bind:this={track} style="--n: {n}">
 		<div class="stage" bind:this={stage} aria-hidden="true">
-			<ClimbWall count={n} labels={route.map((r) => r.label)} {progress} onreach={reach} onpick={pick} />
+			<div class="wallbox">
+				<ClimbWall count={n} labels={route.map((r) => r.label)} {progress} onreach={reach} onpick={pick} />
+			</div>
 
 			<div class="cards" class:expanded={expanded === active} bind:this={cards}>
 				{#each route as exp, i}
@@ -267,6 +269,11 @@
 			radial-gradient(90% 70% at 26% 40%, rgba(var(--tint-rgb), 0.03), transparent 70%),
 			var(--surface);
 		overflow: hidden;
+	}
+
+	.wallbox {
+		position: absolute;
+		inset: 0;
 	}
 
 	/* The role card: revealed when the climber's hand closes on that role's hold. */
@@ -496,17 +503,32 @@
 			height: calc(100svh - 5.5rem);
 			max-height: none;
 		}
+		/* phones: the wall above, the role below. The role panel is exactly as tall as its text and
+		   the wall takes all the rest, so a short role leaves no gap; an opened role grows the panel,
+		   the wall gives way down to a strip, and past that the panel scrolls. */
+		.stage {
+			display: flex;
+			flex-direction: column;
+		}
+		.wallbox {
+			position: relative;
+			inset: auto;
+			flex: 1 1 auto;
+			min-height: 9.5rem;
+		}
 		.cards {
-			top: 40%;
-			left: 0;
+			position: relative;
+			inset: auto;
+			flex: 0 1 auto;
+			min-height: 0;
+			grid-template-rows: auto;
 			align-items: start;
 			pointer-events: auto;
-			padding: 1rem 1.1rem 1.5rem;
-			background: linear-gradient(to bottom, transparent, var(--surface) 1rem);
-			/* the longest role can scroll inside the card on small phones */
+			padding: 0.5rem 1.1rem 1.5rem;
+			background: var(--surface);
 			overflow-y: auto;
-			-webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 1.5rem), transparent);
-			mask-image: linear-gradient(to bottom, #000 calc(100% - 1.5rem), transparent);
+			-webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 1.25rem), transparent);
+			mask-image: linear-gradient(to bottom, #000 calc(100% - 1.25rem), transparent);
 		}
 		.role {
 			margin-block: 0;
@@ -528,13 +550,6 @@
 		.highlight {
 			font-size: 0.84rem;
 			margin-top: 0.6rem;
-		}
-		/* an opened role takes more of the screen */
-		.cards {
-			transition: top 0.4s cubic-bezier(0.3, 0.7, 0.2, 1);
-		}
-		.cards.expanded {
-			top: 14%;
 		}
 	}
 	@media (max-width: 600px) {

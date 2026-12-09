@@ -161,7 +161,7 @@ found one? \`submit PK{...}\`.   stuck? \`hint\`.   progress? \`flags\`.`
 		ls: 'list files (try -a)',
 		cat: 'print a file',
 		open: 'open a project or profile',
-		play: "what's spinning (+ a 30s preview)",
+		play: "what's spinning (+ a preview)",
 		stop: 'stop the preview',
 		pokedex: 'look me up',
 		neofetch: 'system info, sort of',
@@ -193,11 +193,11 @@ found one? \`submit PK{...}\`.   stuck? \`hint\`.   progress? \`flags\`.`
 		}
 		eqId = print(eqFrame(false), 'eq');
 		if (m.status !== 'live' || forcePreview) {
-			print('  spinning a 30s preview… (`stop` to stop)', 'dim');
+			print('  spinning a preview… (`stop` to stop)', 'dim');
 			const err = await playPreview();
 			if (err) print(`  ${err}`, 'err');
 		} else {
-			print('  `play --preview` for a 30s clip', 'dim');
+			print('  `play --preview` for a clip', 'dim');
 		}
 	}
 

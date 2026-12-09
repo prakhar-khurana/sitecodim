@@ -107,7 +107,6 @@
 		}
 	}
 
-	const fmtPct = (p: number) => `${Math.round(p * 100)}%`;
 </script>
 
 <div class="vinyl" class:is-entered={entered} class:is-playing={$listening} class:is-revealed={revealed} aria-live="polite">
@@ -119,7 +118,7 @@
 			role="button"
 			tabindex="0"
 			aria-label={track
-				? `${$preview.playing ? 'Pause' : 'Play'} a 30 second preview of ${track.title} by ${track.artist}`
+				? `${$preview.playing ? 'Pause' : 'Play'} ${track.title} by ${track.artist}`
 				: 'Record player'}
 			onpointerdown={onPointerDown}
 			onpointermove={onPointerMove}
@@ -175,7 +174,7 @@
 					{:else if $preview.playing}
 						❚❚ pause
 					{:else}
-						▶ 30s preview
+						▶ play
 					{/if}
 				</button>
 				{#if track.url}
@@ -184,7 +183,6 @@
 					</a>
 				{/if}
 			</div>
-			<div class="bar" aria-hidden="true"><span style:width={fmtPct($preview.progress)}></span></div>
 			{#if $preview.error}<p class="err mono">{$preview.error}</p>{/if}
 		{/if}
 		{#if revealed}
@@ -402,18 +400,6 @@
 	}
 	.small {
 		font-size: 0.7rem;
-	}
-	.bar {
-		margin-top: 0.6rem;
-		height: 2px;
-		background: var(--line);
-		width: 100%;
-	}
-	.bar span {
-		display: block;
-		height: 100%;
-		background: var(--text-dim);
-		transition: width 0.25s linear;
 	}
 	.err {
 		font-size: 0.65rem;

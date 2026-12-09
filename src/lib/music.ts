@@ -1,7 +1,9 @@
 // What Prakhar is listening to, plus the 30-second preview player.
 //
-// Live data comes from a tiny Cloudflare Worker (see /worker) that talks to Spotify; set its URL
-// in VITE_NOW_PLAYING_URL at build time. Without it (or if it is down) the player shows
+// Live data comes from a tiny Cloudflare Worker (see /worker) that talks to Spotify. Its public
+// address is the default below; VITE_NOW_PLAYING_URL (e.g. in a local .env) overrides it, say to
+// point at `wrangler dev`. The address is not a secret: the Spotify credentials live only in the
+// worker's own secrets. If the worker is unreachable the player shows
 // FALLBACK_TRACK as "last spun". Previews come from Apple's public iTunes Search API, because
 // Spotify no longer returns preview clips to new developer apps.
 import { writable, derived, get } from 'svelte/store';
@@ -26,7 +28,8 @@ export const FALLBACK_TRACK: Track = {
 	album: 'Madvillainy'
 };
 
-const NOW_PLAYING_URL: string | undefined = import.meta.env.VITE_NOW_PLAYING_URL;
+const DEPLOYED_WORKER = 'https://pk-now-playing.pkhurana.workers.dev';
+const NOW_PLAYING_URL: string | undefined = import.meta.env.VITE_NOW_PLAYING_URL || DEPLOYED_WORKER;
 const POLL_MS = 30_000;
 
 export const music = writable<MusicState>({ status: 'loading', track: null });

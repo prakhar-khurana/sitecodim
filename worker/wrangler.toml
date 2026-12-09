@@ -1,7 +1,10 @@
 name = "pk-now-playing"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
+# served at https://pk-now-playing.pkhurana.workers.dev; no preview URLs for this tiny API
+workers_dev = true
+preview_urls = false
 
 [vars]
 # Sites allowed to read this API (comma-separated). Add your real domain once you have one.
-ALLOWED_ORIGINS = "http://localhost:5173,http://localhost:4173"
+ALLOWED_ORIGINS = "https://sitecodim.vercel.app,http://localhost:5173,http://localhost:4173"

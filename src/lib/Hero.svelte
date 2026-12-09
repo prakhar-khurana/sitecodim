@@ -149,14 +149,17 @@
 	@media (max-width: 800px) {
 		.hero {
 			flex-direction: column;
-			align-items: flex-start;
+			/* stretch, not flex-start: the text column must be the screen's width, or a long track
+			   title in the player sizes it past the screen and widens the whole page */
+			align-items: stretch;
 			gap: 2.5rem;
 			min-height: auto;
 			padding-top: 6.5rem;
 			padding-bottom: 4rem;
 		}
 		.photo {
-			width: min(100%, 320px);
+			width: min(100%, 340px);
+			align-self: center; /* the text stays left-aligned; the portrait sits in the middle */
 		}
 		.scroll-hint {
 			display: none;

@@ -128,25 +128,49 @@
 
 			// Draw an image into a cols x rows grid and read its pixels: a square crop biased upward (faces sit
 			// in the top third), then the framing inside it. Must match .photo-frame / .photo sizing.
+			// The downscale is done here, as a plain box average, not by drawImage: browsers resample
+			// differently (Safari's high-quality filter overshoots at hard edges), and the cutout's alpha
+			// decides person / prop / background, so a few units of overshoot turned the thin mic into
+			// a band of dense '$' on iPhones. Drawing at ~8 px per cell with bilinear (no ringing) and
+			// averaging in JS gives the same grid in every browser and at every size.
 			const grid = (img: CanvasImageSource, w: number, h: number) => {
-				const off = document.createElement('canvas');
-				off.width = cols;
-				off.height = rows;
-				const o = off.getContext('2d', { willReadFrequently: true })!;
-				o.imageSmoothingQuality = 'high';
 				const side = Math.min(w, h);
-				o.drawImage(
-					img,
-					(w - side) / 2 + crop.x * side,
-					(h - side) * 0.25 + crop.y * side,
-					crop.s * side,
-					crop.s * side,
-					0,
-					0,
-					cols,
-					rows
-				);
-				return o.getImageData(0, 0, cols, rows).data;
+				const sw = crop.s * side;
+				const D = Math.max(cols, rows, Math.min(Math.round(sw), Math.max(cols, rows) * 8));
+				const off = document.createElement('canvas');
+				off.width = off.height = D;
+				const o = off.getContext('2d', { willReadFrequently: true })!;
+				o.imageSmoothingEnabled = true;
+				o.imageSmoothingQuality = 'low';
+				o.drawImage(img, (w - side) / 2 + crop.x * side, (h - side) * 0.25 + crop.y * side, sw, sw, 0, 0, D, D);
+				const src = o.getImageData(0, 0, D, D).data;
+				const acc = new Float64Array(cols * rows * 5); // r*a, g*a, b*a, a, count
+				for (let py = 0; py < D; py++) {
+					const cy = Math.min(rows - 1, ((py * rows) / D) | 0);
+					for (let pxl = 0; pxl < D; pxl++) {
+						const cx = Math.min(cols - 1, ((pxl * cols) / D) | 0);
+						const s = (py * D + pxl) * 4;
+						const a = src[s + 3];
+						const k = (cy * cols + cx) * 5;
+						acc[k] += src[s] * a;
+						acc[k + 1] += src[s + 1] * a;
+						acc[k + 2] += src[s + 2] * a;
+						acc[k + 3] += a;
+						acc[k + 4]++;
+					}
+				}
+				const out = new Uint8ClampedArray(cols * rows * 4);
+				for (let i = 0; i < cols * rows; i++) {
+					const k = i * 5;
+					const sa = acc[k + 3];
+					if (sa > 0) {
+						out[i * 4] = acc[k] / sa; // colour weighted by alpha, as premultiplied filtering would
+						out[i * 4 + 1] = acc[k + 1] / sa;
+						out[i * 4 + 2] = acc[k + 2] / sa;
+					}
+					out[i * 4 + 3] = acc[k + 4] ? sa / acc[k + 4] : 0;
+				}
+				return out;
 			};
 			const px = grid(source!, srcW, srcH);
 			const tp = tone ? grid(tone, tone.naturalWidth, tone.naturalHeight) : px;
