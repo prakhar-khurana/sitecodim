@@ -100,6 +100,13 @@
 	let progress = $state(0);
 	let active = $state(0); // set by the wall when a hand closes on a role's hold
 	let expanded = $state<number | null>(null); // a role's full details, opened by a tap
+	let cards: HTMLElement;
+	// a new role, or opening/closing one, starts the card panel back at its top
+	$effect(() => {
+		void active;
+		void expanded;
+		cards?.scrollTo({ top: 0 });
+	});
 	let openOnArrival: number | null = null;
 
 	function reach(i: number) {
@@ -192,7 +199,7 @@
 		<div class="stage" bind:this={stage} aria-hidden="true">
 			<ClimbWall count={n} labels={route.map((r) => r.label)} {progress} onreach={reach} onpick={pick} />
 
-			<div class="cards" class:expanded={expanded === active}>
+			<div class="cards" class:expanded={expanded === active} bind:this={cards}>
 				{#each route as exp, i}
 					{@const open = expanded === i}
 					<article class="role" class:shown={i === active} class:open>
@@ -263,19 +270,36 @@
 	}
 
 	/* The role card: revealed when the climber's hand closes on that role's hold. */
+	/* The text panel takes whatever height the wall has. Its padding scales with the viewport, a
+	   short role sits centred, and a tall one (an opened role on a short or wide screen) starts at
+	   the top and scrolls inside the panel, faded at the edges, instead of being cut off. */
 	.cards {
+		--pad-y: clamp(1.25rem, 5vh, 2.75rem);
 		position: absolute;
 		top: 0;
 		bottom: 0;
 		left: 50%;
 		right: 0;
 		display: grid;
-		align-items: center;
-		padding: 2rem 2.5rem 2rem 1rem;
+		/* one row, at least as tall as the panel; it grows with the content */
+		grid-template-rows: minmax(min-content, 1fr);
+		padding: var(--pad-y) clamp(1.25rem, 3vw, 2.75rem) var(--pad-y) 1rem;
+		overflow-y: auto;
+		overscroll-behavior-y: auto; /* at either end the wheel carries on to the page (and the climb) */
+		scrollbar-width: thin;
+		scrollbar-color: var(--line) transparent;
+		-webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--pad-y), #000 calc(100% - var(--pad-y)), transparent);
+		mask-image: linear-gradient(to bottom, transparent, #000 var(--pad-y), #000 calc(100% - var(--pad-y)), transparent);
 		pointer-events: none;
+	}
+	.cards.expanded {
+		pointer-events: auto; /* so the panel itself can be scrolled */
 	}
 	.role {
 		grid-area: 1 / 1;
+		/* auto margins centre it, and fall to zero (top-aligned) once it is taller than the panel */
+		margin-block: auto;
+		min-width: 0;
 		visibility: hidden;
 		opacity: 0;
 		transition: opacity 0.25s ease, visibility 0s linear 0.25s;
@@ -308,6 +332,17 @@
 		color: var(--text-dim);
 		margin: 0.9rem 0 0;
 		max-width: 46ch;
+		max-height: 12em;
+		overflow: hidden;
+		transition: max-height 0.35s cubic-bezier(0.3, 0.7, 0.2, 1), margin-top 0.35s ease, visibility 0s;
+	}
+	/* opened: the one-line summary folds away and the full details take its place
+	   (period, company, role and location stay) */
+	.role.open .highlight {
+		max-height: 0;
+		margin-top: 0;
+		visibility: hidden;
+		transition: max-height 0.35s cubic-bezier(0.3, 0.7, 0.2, 1), margin-top 0.35s ease, visibility 0s linear 0.35s;
 	}
 	.more {
 		all: unset;
@@ -465,12 +500,16 @@
 			top: 40%;
 			left: 0;
 			align-items: start;
+			pointer-events: auto;
 			padding: 1rem 1.1rem 1.5rem;
 			background: linear-gradient(to bottom, transparent, var(--surface) 1rem);
 			/* the longest role can scroll inside the card on small phones */
 			overflow-y: auto;
 			-webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 1.5rem), transparent);
 			mask-image: linear-gradient(to bottom, #000 calc(100% - 1.5rem), transparent);
+		}
+		.role {
+			margin-block: 0;
 		}
 		/* on phones the card area below the wall is already solid */
 		.role .bullets {

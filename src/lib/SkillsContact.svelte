@@ -3,12 +3,12 @@
 	import { site } from './site';
 	import { reveal } from './reveal';
 
-	// From the CV, trimmed to what matters most; five items or so per row keeps it calm.
+	// From the CV (Desktop/Prakhar_CV.pdf), trimmed to the strongest few: one line per box keeps it calm.
 	const skills = [
 		{ category: 'Languages', items: ['Python', 'Rust', 'C / C++', 'TypeScript', 'SQL'] },
-		{ category: 'Backend & infra', items: ['FastAPI', 'PostgreSQL', 'BigQuery', 'Docker', 'GCP'] },
-		{ category: 'AI', items: ['LLM integration', 'RAG', 'Agentic AI', 'CUDA'] },
-		{ category: 'Security', items: ['Post-quantum crypto', 'Static analysis', 'OSINT', 'OWASP'] }
+		{ category: 'Backend & infra', items: ['FastAPI', 'PostgreSQL', 'Docker', 'Kubernetes'] },
+		{ category: 'AI', items: ['LLM integration', 'Agentic AI', 'RAG', 'CUDA'] },
+		{ category: 'Security', items: ['PQC', 'OT / ICS', 'Static analysis', 'OSINT'] }
 	];
 </script>
 
@@ -93,6 +93,11 @@
 		white-space: nowrap;
 		/* every label column the same width: the longest label ("Backend & infra", 15ch) plus padding */
 		width: calc(15ch + 3rem);
+		/* the label sits in the middle of its box, however many lines the skills wrap to */
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		text-align: center;
 	}
 	dd {
 		margin: 0;
@@ -185,6 +190,7 @@
 			border-bottom: 1px solid var(--line-soft);
 			padding: 0.75rem 1.25rem;
 			width: auto;
+			justify-content: flex-start; /* a header strip here: line up with the skills below */
 		}
 		dd {
 			padding: 1rem 1.25rem;

@@ -15,7 +15,7 @@
 		<p class="role font-text"><RotatingWord words={['Hacking','Running', 'Climbing', 'Building', 'Sleeping', 'Listening to music']} /></p>
 
 		<p class="intro font-text">
-			i can be a <span class="swe">software engineer</span> that writes code that can't break or i can be a <span class="sec">cybersecurity engineer</span> that writes code that can break anything.
+			I like puzzles. Breaking things is a puzzle. Making things is a puzzle. I love <span class="sec">breaking</span> software. I love <span class="swe">making</span> software.
 		</p>
 
 		<ul class="socials" aria-label="Profiles and contact">
@@ -59,7 +59,7 @@
 </section>
 
 <style>
-	/* both pass WCAG AA (> 6:1) in either theme: see --swe / --sec in app.css */
+	/* "breaking" red, "making" blue; both pass WCAG AA (> 6:1) in either theme: see --swe / --sec in app.css */
 	.swe,
 	.sec {
 		white-space: nowrap; /* each phrase stays on one line */

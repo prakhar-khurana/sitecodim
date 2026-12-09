@@ -6,7 +6,7 @@
 	import { onMount } from 'svelte';
 	import { COL, ROW, BOX, DIA, type Chart, type Node, type Pt } from './flowcharts';
 
-	let { chart, delay = 0, uid }: { chart: Chart; delay?: number; uid: string } = $props();
+	let { chart, delay = 0, uid, big = false }: { chart: Chart; delay?: number; uid: string; big?: boolean } = $props();
 
 	const GLYPHS = '!<>-_/\\[]{}=+*^?#01$&%';
 	const STEP = 1100;
@@ -122,7 +122,7 @@
 	});
 </script>
 
-<span class="flow" class:fading bind:this={root} aria-hidden="true">
+<span class="flow" class:fading class:big bind:this={root} aria-hidden="true">
 	<svg viewBox="0 0 300 160" preserveAspectRatio="xMidYMid meet">
 		<defs>
 			<marker id="{uid}-a" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="6" markerHeight="6" orient="auto">
@@ -256,9 +256,17 @@
 		display: block;
 		margin-top: 0.5rem;
 		font-size: var(--fs-label);
+		/* a fixed line box: symbols like ✓ ✗ ⟩ fall back to fonts with taller metrics, and must not
+		   nudge the card's height (and with it the whole row) each time they appear */
+		height: 1.6em;
+		line-height: 1.6em;
 		white-space: pre;
 		overflow: hidden;
 		color: var(--text);
+	}
+	.big .data {
+		margin-top: 1rem;
+		font-size: var(--fs-body);
 	}
 	.prompt {
 		color: var(--node-dim);

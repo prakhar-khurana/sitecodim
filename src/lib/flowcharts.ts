@@ -194,3 +194,156 @@ export const pokelang = build(
 		]
 	]
 );
+
+// ---------------------------------------------------------------- PLC Secure Checker (iwillkms)
+export const plc = build(
+	[
+		{ id: 'src', c: 0, r: 0, label: 'PLC source' },
+		{ id: 'ast', c: 1, r: 0, label: 'parse → AST' },
+		{ id: 'pol', c: 2, r: 0, label: 'policy.json' },
+		{ id: 'rules', c: 2, r: 1, label: 'run rules' },
+		{ id: 'hit', c: 1, r: 1, label: 'violation?', kind: 'decision' },
+		{ id: 'ok', c: 0, r: 1, label: 'rule OK', kind: 'end' },
+		{ id: 'fix', c: 1, r: 2, label: 'line + fix' },
+		{ id: 'rep', c: 2, r: 2, label: 'report', kind: 'end' }
+	],
+	[
+		{ id: 's-a', pts: [['src', 'r'], ['ast', 'l']] },
+		{ id: 'a-p', pts: [['ast', 'r'], ['pol', 'l']] },
+		{ id: 'p-r', pts: [['pol', 'b'], ['rules', 't']] },
+		{ id: 'r-h', pts: [['rules', 'l'], ['hit', 'r']] },
+		{ id: 'h-o', pts: [['hit', 'l'], ['ok', 'r']], label: 'no', at: { x: 90, y: ROW[1] - 4 } },
+		{ id: 'h-f', pts: [['hit', 'b'], ['fix', 't']], label: 'yes', at: { x: 155, y: 113 } },
+		{ id: 'f-r', pts: [['fix', 'r'], ['rep', 'l']] }
+	],
+	[
+		[
+			{ n: 'src', out: 'pump.scl' },
+			{ n: 'ast', e: 's-a', out: 'SCL → 12 blocks' },
+			{ n: 'pol', e: 'a-p', out: '1 pair · 1 RO area' },
+			{ n: 'rules', e: 'p-r', out: 'rule 4: speed / ratio' },
+			{ n: 'hit', e: 'r-h', out: 'no zero-divisor guard' },
+			{ n: 'fix', e: 'h-f', out: 'line 192 · wrap in IF' },
+			{ n: 'rep', e: 'f-r', out: '✗ 3 rules not followed' }
+		],
+		[
+			{ n: 'src', out: 'conveyor.xml' },
+			{ n: 'ast', e: 's-a', out: 'PLCopen FBD → AST' },
+			{ n: 'pol', e: 'a-p', out: 'none · skip 7, 10' },
+			{ n: 'rules', e: 'p-r', out: 'rule 1: modularity' },
+			{ n: 'hit', e: 'r-h', out: 'none' },
+			{ n: 'ok', e: 'h-o', out: '✓ rule 1 OK' }
+		],
+		[
+			{ n: 'src', out: 'mixer.il' },
+			{ n: 'ast', e: 's-a', out: 'IL → AST' },
+			{ n: 'pol', e: 'a-p', out: '%MW100-200 read-only' },
+			{ n: 'rules', e: 'p-r', out: 'rule 10: memory areas' },
+			{ n: 'hit', e: 'r-h', out: 'write to %MW120' },
+			{ n: 'fix', e: 'h-f', out: 'line 41 · move the write' },
+			{ n: 'rep', e: 'f-r', out: '✗ 1 rule not followed' }
+		]
+	]
+);
+
+// ---------------------------------------------------------------- Quantum Eyes (qbitvisualiser)
+const LANE_01 = (ROW[0] + ROW[1]) / 2; // a lane between rows 0 and 1
+export const qubit = build(
+	[
+		{ id: 'gate', c: 0, r: 0, label: 'press gate' },
+		{ id: 'rot', c: 1, r: 0, label: 'rotation?', kind: 'decision' },
+		{ id: 'theta', c: 2, r: 0, label: 'pick θ' },
+		{ id: 'circ', c: 2, r: 1, label: 'add to circuit' },
+		{ id: 'full', c: 1, r: 1, label: '10 gates?', kind: 'decision' },
+		{ id: 'lock', c: 0, r: 1, label: 'lock gates', kind: 'end' },
+		{ id: 'anim', c: 1, r: 2, label: 'visualise' },
+		{ id: 'bloch', c: 2, r: 2, label: 'Bloch sphere', kind: 'end' }
+	],
+	[
+		{ id: 'g-r', pts: [['gate', 'r'], ['rot', 'l']] },
+		{ id: 'r-t', pts: [['rot', 'r'], ['theta', 'l']], label: 'yes', at: { x: 196, y: ROW[0] - 4 } },
+		{
+			id: 'r-c',
+			pts: [['rot', 'b'], { x: COL[1], y: LANE_01 }, { x: COL[2] - 28, y: LANE_01 }, { x: COL[2] - 28, y: ROW[1] - BOX.h / 2 }],
+			label: 'no',
+			at: { x: 158, y: LANE_01 + 9 }
+		},
+		{ id: 't-c', pts: [['theta', 'b'], ['circ', 't']] },
+		{ id: 'c-f', pts: [['circ', 'l'], ['full', 'r']] },
+		{ id: 'f-l', pts: [['full', 'l'], ['lock', 'r']], label: 'yes', at: { x: 88, y: ROW[1] - 4 } },
+		{ id: 'f-a', pts: [['full', 'b'], ['anim', 't']], label: 'no', at: { x: 155, y: 113 } },
+		{ id: 'a-b', pts: [['anim', 'r'], ['bloch', 'l']] }
+	],
+	[
+		[
+			{ n: 'gate', out: 'H' },
+			{ n: 'rot', e: 'g-r', out: 'no angle needed' },
+			{ n: 'circ', e: 'r-c', out: 'circuit.h(0)' },
+			{ n: 'full', e: 'c-f', out: '1 / 10' },
+			{ n: 'anim', e: 'f-a', out: 'animate H' },
+			{ n: 'bloch', e: 'a-b', out: '|0⟩ → |+⟩' }
+		],
+		[
+			{ n: 'gate', out: 'Rx' },
+			{ n: 'rot', e: 'g-r', out: 'needs an angle' },
+			{ n: 'theta', e: 'r-t', out: 'θ = π' },
+			{ n: 'circ', e: 't-c', out: 'circuit.rx(π, 0)' },
+			{ n: 'full', e: 'c-f', out: '2 / 10' },
+			{ n: 'anim', e: 'f-a', out: 'animate Rx(π)' },
+			{ n: 'bloch', e: 'a-b', out: '|0⟩ → |1⟩' }
+		],
+		[
+			{ n: 'gate', out: 'X' },
+			{ n: 'rot', e: 'g-r', out: 'no angle needed' },
+			{ n: 'circ', e: 'r-c', out: 'circuit.x(0)' },
+			{ n: 'full', e: 'c-f', out: '10 / 10' },
+			{ n: 'lock', e: 'f-l', out: 'gate buttons disabled' }
+		]
+	]
+);
+
+// ---------------------------------------------------------------- StegoPego
+export const stego = build(
+	[
+		{ id: 'img', c: 0, r: 0, label: 'image' },
+		{ id: 'bw', c: 1, r: 0, label: 'binwalk -e' },
+		{ id: 'sv', c: 2, r: 0, label: 'stegoveritas' },
+		{ id: 'msg', c: 2, r: 1, label: 'message?', kind: 'decision' },
+		{ id: 'none', c: 1, r: 1, label: 'nothing', kind: 'end' },
+		{ id: 'zlib', c: 2, r: 2, label: 'zlib inflate' },
+		{ id: 'out', c: 1, r: 2, label: 'output.txt', kind: 'end' }
+	],
+	[
+		{ id: 'i-b', pts: [['img', 'r'], ['bw', 'l']] },
+		{ id: 'b-s', pts: [['bw', 'r'], ['sv', 'l']] },
+		{ id: 's-m', pts: [['sv', 'b'], ['msg', 't']] },
+		{ id: 'm-n', pts: [['msg', 'l'], ['none', 'r']], label: 'no', at: { x: 196, y: ROW[1] - 4 } },
+		{ id: 'm-z', pts: [['msg', 'b'], ['zlib', 't']], label: 'yes', at: { x: 261, y: 113 } },
+		{ id: 'z-o', pts: [['zlib', 'l'], ['out', 'r']] }
+	],
+	[
+		[
+			{ n: 'img', out: 'steg.png' },
+			{ n: 'bw', e: 'i-b', out: 'zlib stream @ 0x24' },
+			{ n: 'sv', e: 'b-s', out: 'bit planes · LSB · meta' },
+			{ n: 'msg', e: 's-m', out: '"Found message"' },
+			{ n: 'zlib', e: 'm-z', out: 'inflated' },
+			{ n: 'out', e: 'z-o', out: '✓ message saved' }
+		],
+		[
+			{ n: 'img', out: 'holiday.jpg' },
+			{ n: 'bw', e: 'i-b', out: 'no embedded files' },
+			{ n: 'sv', e: 'b-s', out: 'bit planes · LSB · meta' },
+			{ n: 'msg', e: 's-m', out: 'none' },
+			{ n: 'none', e: 'm-n', out: '✗ nothing hidden' }
+		],
+		[
+			{ n: 'img', out: 'notes.png' },
+			{ n: 'bw', e: 'i-b', out: '1 file carved' },
+			{ n: 'sv', e: 'b-s', out: 'bit planes · LSB · meta' },
+			{ n: 'msg', e: 's-m', out: '"Found message"' },
+			{ n: 'zlib', e: 'm-z', out: 'not zlib · keep raw' },
+			{ n: 'out', e: 'z-o', out: '✓ raw text saved' }
+		]
+	]
+);

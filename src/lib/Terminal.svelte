@@ -102,6 +102,18 @@ with batched local LLMs producing 5 deep analysis reports per minute.
 A language built from scratch: hand-written lexer, recursive descent parser,
 tree-walking AST evaluator, 10+ language constructs.
 > open pokelang`,
+		'projects/plc-secure-checker.md': `PLC Secure Checker · Rust, WebAssembly
+Static analysis for PLC code (SCL, PLCOpen XML, Instruction List) against the
+Top 20 Secure PLC Coding Practices. Runs as a CLI or in the browser via WASM.
+> open plc-secure-checker`,
+		'projects/stegopego.md': `StegoPego · Python
+One command to check an image for hidden data: binwalk carves embedded files,
+stegoveritas checks bit planes and metadata, zlib payloads get inflated.
+> open stegopego`,
+		'projects/quantum-eyes.md': `Quantum Eyes · Python, Qiskit, Tkinter
+A single-qubit visualiser: tap gates (X, Y, Z, H, S, T, Rx, Ry, Rz) and watch
+the state rotate on the Bloch sphere.
+> open quantum-eyes`,
 		'.hint': `there are ${FLAGS.length} flags hidden on this site. format: ${FLAG_FORMAT}
 found one? \`submit PK{...}\`.   stuck? \`hint\`.   progress? \`flags\`.`
 	};
@@ -109,6 +121,9 @@ found one? \`submit PK{...}\`.   stuck? \`hint\`.   progress? \`flags\`.`
 		'rce-sentinel': 'https://github.com/prakhar-khurana/smart-switch-router',
 		'dark-web-threat-intel': 'https://github.com/prakhar-khurana/goodgame',
 		pokelang: 'https://github.com/prakhar-khurana/pokelang',
+		'plc-secure-checker': 'https://github.com/prakhar-khurana/iwillkms',
+		stegopego: 'https://github.com/prakhar-khurana/stegopego',
+		'quantum-eyes': 'https://github.com/prakhar-khurana/qbitvisualiser',
 		github: site.github,
 		linkedin: site.linkedin
 	};

@@ -6,6 +6,7 @@
 	import { FLAGS, BF_PROGRAM, found, terminalOpen } from '$lib/ctf';
 	import Experience from '$lib/Experience.svelte';
 	import Projects from '$lib/Projects.svelte';
+	import Me from '$lib/Me.svelte';
 	import SkillsContact from '$lib/SkillsContact.svelte';
 	import { site } from '$lib/site';
 	import { theme, setTheme } from '$lib/theme';
@@ -13,6 +14,7 @@
 	const nav = [
 		{ href: '#experience', label: 'experience' },
 		{ href: '#projects', label: 'projects' },
+		{ href: '#me', label: 'me.' },
 		{ href: '#skills', label: 'skills' },
 		{ href: '#contact', label: 'contact' }
 	];
@@ -104,6 +106,8 @@
 	<hr class="divider" />
 	<Projects />
 	<hr class="divider" />
+	<Me />
+	<hr class="divider" />
 	<SkillsContact />
 </main>
 
@@ -189,6 +193,9 @@
 		color: var(--text);
 		border-color: rgba(var(--tint-rgb), 0.2);
 	}
+	.term-btn {
+		white-space: nowrap;
+	}
 	.term-btn .count {
 		color: var(--green);
 	}
@@ -247,14 +254,25 @@
 		font-feature-settings: 'liga' 0, 'calt' 0;
 	}
 	@media (max-width: 480px) {
+		nav ul {
+			gap: 0.55rem;
+		}
 		nav a {
-			font-size: 0.7rem;
+			font-size: 0.66rem;
+		}
+		.term-btn {
+			padding: 0.2rem 0.35rem;
 		}
 		.brand {
 			display: none;
 		}
 		.header-inner {
 			justify-content: center;
+		}
+	}
+	@media (max-width: 380px) {
+		.term-btn .count {
+			display: none; /* the flag count is still in the button's label and the terminal */
 		}
 	}
 </style>
