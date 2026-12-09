@@ -1,0 +1,303 @@
+@import "tailwindcss";
+
+@theme {
+  --color-bg: var(--bg);
+  --color-text: var(--text);
+  --color-muted: var(--text-faint);
+  --color-border: var(--grey);
+  --font-sans: 'JetBrains Mono', ui-monospace, monospace;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'Courier New', monospace;
+}
+
+:root {
+  /* ---- dark theme (default) ---- */
+  color-scheme: dark;
+  --bg: #040F0F;
+  --bg-rgb: 4, 15, 15;
+  --surface: #0C1818; /* panels: the climbing wall, the photo frame */
+  --surface-2: #121E1E;
+  --text: #FCFFFC;
+  --text-dim: #C8CECC;
+  --text-muted: #9FA6A5;
+  --text-faint: #8A9391;
+  --tint-rgb: 252, 255, 252; /* faint washes over the background */
+  --line: rgba(45, 58, 58, 0.75); /* #2D3A3A */
+  --line-soft: rgba(45, 58, 58, 0.5);
+  --grey: #2D3A3A;
+  --ghost: #3E4A4A; /* barely-there marks: separators, idle text */
+  --ghost-2: #1D2929;
+  --node-dim: #4C5857; /* flowchart: nodes not yet reached */
+  --node-mid: #616B6A;
+  --green: #2BA84A; /* the accent */
+  --green-rgb: 43, 168, 74;
+  --green-deep: #248232;
+  --swe: #5aa9ff; /* hero: "software engineer" */
+  --sec: #ff6b6b; /* hero: "cybersecurity engineer" */
+  /* highlights: hovered cards, the active / final flowchart nodes */
+  --hl-stroke: #2BA84A;
+  --hl-fill: rgba(43, 168, 74, 0.08);
+  --hl-text: #2BA84A;
+  --hl-glow: 0 0 28px -6px rgba(43, 168, 74, 0.3);
+  --hl-node-glow: drop-shadow(0 0 4px rgba(43, 168, 74, 0.45));
+  --hl-wash: rgba(252, 255, 252, 0.03);
+  --hl-now-fill: #121E1E;
+  /* Two faces:
+     Fira Code       headings
+     JetBrains Mono  everything else: body text, labels, flowcharts, the terminal */
+  --mono: 'JetBrains Mono', ui-monospace, 'Courier New', monospace;
+  --terminal: var(--mono);
+  --font-heading: 'Fira Code', 'JetBrains Mono', ui-monospace, monospace;
+  --font-text: 'JetBrains Mono', ui-monospace, 'Courier New', monospace;
+  --gutter: clamp(1.25rem, 4vw, 2rem);
+  /* One type scale for every section, below the display sizes (hero name, contact):
+     title   card / role / track names (Fira Code, 600, --text)
+     lead    intro paragraphs
+     body    descriptions, taglines, bullets (--text-dim)
+     meta    secondary lines under a title: org, degree, artist (--text-muted)
+     label   small mono labels: // markers, dates, buttons, nav (--text-faint)
+     tag     chips */
+  --fs-title: 1rem;
+  --fs-lead: 0.95rem;
+  --fs-body: 0.875rem;
+  --fs-meta: 0.8rem;
+  --fs-label: 0.72rem;
+  --fs-tag: 0.68rem;
+}
+
+/* ---- light theme: Granite #3C493F · Grey Olive #7E8D85 · Ash Grey #B3BFB8 ·
+   Mint Cream #F0F7F4 · Celadon #A2E3C4. Text and accents pass WCAG AA on mint cream;
+   celadon is too pale for text, so it fills shapes and a deep celadon carries text accents. */
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg: #F0F7F4; /* Mint Cream */
+  --bg-rgb: 240, 247, 244;
+  --surface: #E6EFEA;
+  --surface-2: #DCE7E1;
+  --text: #3C493F; /* Granite, 8.7:1 */
+  --text-dim: #4A584E; /* 6.9:1 */
+  --text-muted: #56645B; /* 5.7:1 */
+  --text-faint: #5F6D65; /* 5.0:1 */
+  --tint-rgb: 60, 73, 63;
+  --line: rgba(126, 141, 133, 0.42); /* Grey Olive */
+  --line-soft: rgba(126, 141, 133, 0.26);
+  --grey: #B3BFB8; /* Ash Grey */
+  --ghost: #7E8D85; /* Grey Olive */
+  --ghost-2: #D3DDD8;
+  --node-dim: #7E8D85;
+  --node-mid: #6A7971;
+  --green: #2A6E4E; /* deep celadon, 5.6:1 */
+  --green-rgb: 42, 110, 78;
+  --green-deep: #3C493F;
+  --celadon: #A2E3C4;
+  --swe: #1f5fa8; /* 5.9:1 */
+  --sec: #b3261e; /* 6.0:1 */
+  /* highlights: Granite outlines on Celadon fills; a granite shadow (a glow can't show on mint) */
+  --hl-stroke: #3C493F;
+  --hl-fill: #A2E3C4;
+  --hl-text: #3C493F;
+  --hl-glow: 0 12px 28px -12px rgba(60, 73, 63, 0.45);
+  --hl-node-glow: drop-shadow(0 2px 3px rgba(60, 73, 63, 0.3));
+  --hl-wash: rgba(162, 227, 196, 0.22);
+  --hl-now-fill: #CDD8D2; /* Ash Grey, lightened */
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 4.5rem;
+  background-color: var(--bg);
+}
+
+body {
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: var(--font-text);
+  margin: 0;
+  padding: 0;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: rgba(var(--tint-rgb), 0.15);
+}
+
+/* Visible, consistent keyboard focus */
+:focus-visible {
+  outline: 1px solid var(--text);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+/* Scrollbar */
+html {
+  scrollbar-width: thin;
+  scrollbar-color: var(--grey) var(--bg);
+}
+::-webkit-scrollbar {
+  width: 4px;
+}
+::-webkit-scrollbar-track {
+  background: var(--bg);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--grey);
+  border-radius: 2px;
+}
+
+h1, h2, h3 {
+  font-family: var(--font-heading);
+}
+h3 {
+  font-size: var(--fs-title);
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0;
+}
+/* light mode: headings and card titles in green (the small // section markers keep their own colour) */
+:root[data-theme='light'] :is(h1, h2:not(.section-marker), h3) {
+  color: #248232;
+}
+.font-text {
+  font-family: var(--font-text);
+}
+
+/* Shared layout */
+.container {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding-left: var(--gutter);
+  padding-right: var(--gutter);
+}
+
+.section {
+  padding-top: clamp(4rem, 10vw, 6rem);
+  padding-bottom: clamp(4rem, 10vw, 6rem);
+}
+
+.divider {
+  border: none;
+  border-top: 1px solid var(--line);
+  margin: 0;
+}
+
+.section-marker {
+  font-family: var(--mono);
+  font-size: var(--fs-label);
+  font-weight: 400;
+  color: var(--text-faint);
+  letter-spacing: 0.05em;
+  margin: 0 0 2rem;
+}
+
+.mono {
+  font-family: var(--mono);
+}
+
+/* Muted text link that brightens on hover / focus */
+.link-muted {
+  color: var(--text-muted);
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+.link-muted:hover,
+.link-muted:focus-visible {
+  color: var(--text);
+}
+
+.tag {
+  font-family: var(--mono);
+  font-size: var(--fs-tag);
+  color: var(--text-muted);
+  background: rgba(var(--tint-rgb), 0.04);
+  border: 1px solid var(--line);
+  padding: 0.2rem 0.5rem;
+  border-radius: 2px;
+  white-space: nowrap;
+}
+
+/* Skip link */
+.skip-link {
+  position: absolute;
+  left: 1rem;
+  top: -100px;
+  z-index: 100;
+  background: var(--text);
+  color: var(--bg);
+  padding: 0.5rem 1rem;
+  font-size: 0.85rem;
+  text-decoration: none;
+  border-radius: 2px;
+}
+.skip-link:focus {
+  top: 1rem;
+}
+
+/* Scroll-reveal: only hides content when JS is running (class set in app.html) */
+html.js .reveal {
+  opacity: 0;
+  transform: translateY(20px);
+  transition: opacity 0.5s ease, transform 0.5s ease;
+}
+html.js .reveal.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  html.js .reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
+/* Typed-in mono labels (see src/lib/typein.ts). --ls must match the element's letter-spacing. */
+.type-in {
+  display: inline-block;
+  vertical-align: bottom;
+  white-space: nowrap;
+  overflow: hidden;
+  --type-w: calc(var(--n) * (1ch + var(--ls, 0em)) + 0.15em);
+  width: var(--type-w);
+}
+html.js .type-in:not(.typed) {
+  width: 0;
+}
+html.js .type-in.typed {
+  animation: type-in calc(var(--n) * 55ms) steps(var(--n), end) var(--type-delay, 0ms) both;
+}
+@keyframes type-in {
+  from { width: 0; }
+  to { width: var(--type-w); }
+}
+.section-marker {
+  --ls: 0.05em;
+}
+
+/* Terminal caret */
+.caret {
+  display: inline-block;
+  width: 0.55em;
+  height: 1em;
+  margin-left: 0.2em;
+  vertical-align: -0.12em;
+  background: var(--green);
+  animation: caret-blink 1.05s steps(2, start) infinite;
+}
+@keyframes caret-blink {
+  to { visibility: hidden; }
+}

@@ -1,0 +1,7 @@
+name = "pk-now-playing"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+# Sites allowed to read this API (comma-separated). Add your real domain once you have one.
+ALLOWED_ORIGINS = "http://localhost:5173,http://localhost:4173"

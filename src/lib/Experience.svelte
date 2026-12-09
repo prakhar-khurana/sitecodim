@@ -1,0 +1,506 @@
+<script lang="ts">
+	import { typeIn } from './typein';
+	import { reveal } from './reveal';
+	import { onMount } from 'svelte';
+	import ClimbWall from './ClimbWall.svelte';
+
+	type Role = {
+		period: string;
+		company: string;
+		/** short name for the label beside the hold */
+		label: string;
+		/** one line: the most impactful work, shown when the climber reaches the hold */
+		highlight: string;
+		org?: string;
+		role: string;
+		location?: string;
+		bullets: string[];
+		tags?: string[];
+	};
+
+	const experiences: Role[] = [
+		{
+			period: 'Jan 2026 — present',
+			company: 'Impact Analytics',
+			label: 'Impact Analytics',
+			highlight: 'Automated 15+ production data pipelines (2 TB/day) for 10+ retail clients, with alerting that cut incident detection from 2 hours to under 5 minutes.',
+			role: 'Software Engineer',
+			location: 'Bengaluru, India',
+			bullets: [
+				'Automated ingestion and validation for 15+ production pipelines serving 10+ enterprise retail clients (2,000 GB/day); event-driven GChat alerts cut incident detection from 2 hours to under 5 minutes.',
+				'Architected memory and governance for a retail AI chatbot using GraphDB for entity relationship modelling, and optimised the LLM context window to cut prompt overhead while keeping multi-turn coherence.',
+				'Shipped backend features on a multi-tenant retail planning platform: corrected statistical calculation logic, patched Rust-based Excel writers, and managed Liquibase schemas and tenant configs.',
+				'Built and benchmarked a skill across 48 controlled runs: ~50% fewer output tokens, ~45% lower cost, 42% faster responses and 90% key-point retention, deployed as a SessionStart hook.'
+			],
+			tags: ['Python', 'FastAPI', 'PostgreSQL', 'BigQuery', 'Snowflake', 'GraphDB', 'Rust']
+		},
+		{
+			period: 'Aug — Dec 2025',
+			company: 'Siemens',
+			label: 'Siemens',
+			highlight: 'Brought post-quantum key exchange (ML-KEM) to the IEC 60870-5-104 SCADA protocol, and built a Rust analyser for secure PLC code.',
+			role: 'Research Intern',
+			location: 'Bengaluru, India',
+			bullets: [
+				'Engineered post-quantum key exchange for SCADA systems, integrating Kyber (ML-KEM) into the IEC 60870-5-104 industrial protocol in C using liboqs, adding 400 ms handshake overhead against the classical baseline.',
+				'Built a Rust static analysis compiler enforcing the top 20 PLC secure coding practices across OT codebases.'
+			],
+			tags: ['C', 'liboqs', 'ML-KEM', 'IEC 60870-5-104', 'Rust']
+		},
+		{
+			period: 'May — Jul 2025',
+			company: 'Indian Army',
+			label: 'Indian Army',
+			highlight: 'Automated surface and dark web OSINT pipelines, halving intelligence retrieval time across 10+ analyst workflows.',
+			org: 'Ministry of Defence',
+			role: 'Cybersecurity Intern',
+			location: 'Delhi, India',
+			bullets: [
+				'Automated surface and dark web OSINT pipelines in Python and Bash, cutting intelligence retrieval time by 50% across 10+ analyst workflows.',
+				'Conducted large-scale threat classification and open-source intelligence analysis supporting national security investigations.'
+			],
+			tags: ['Python', 'Bash', 'OSINT']
+		},
+		{
+			period: 'Jun — Jul 2024',
+			company: 'Gurugram Police',
+			label: 'GPCSSI',
+			highlight: 'Disrupted scam sites impersonating government portals, and led the team that built the official GPCSSI website.',
+			org: 'Cyber Security Summer Internship (GPCSSI)',
+			role: 'Cybersecurity Intern',
+			location: 'Gurugram, India',
+			bullets: [
+				'Investigated fraudulent mirror websites impersonating government portals and ran controlled countermeasures (DoS/HTTP floods) to disrupt the scam operations.',
+				'Designed a CLI security tool in Python for static file analysis that detects hidden malicious payloads.',
+				'Led a team of 5+ developers to build the official GPCSSI website, following OWASP secure coding practices.'
+			],
+			tags: ['Python', 'Threat investigation', 'OWASP']
+		},
+		{
+			period: 'Jul — Aug 2023',
+			company: 'WebMobril Technologies',
+			label: 'WebMobril',
+			highlight: 'Built a CRM with secure Node.js APIs and a React frontend: 20% more data throughput and 30% faster loads.',
+			role: 'Full Stack Developer Intern',
+			location: 'Noida, India',
+			bullets: [
+				'Developed a scalable CRM system, improving data throughput by 20% with secure data handling.',
+				'Engineered secure backend APIs in Node.js/Express and migrated the frontend to React.js, improving load times by 30%.'
+			],
+			tags: ['Node.js', 'Express', 'React.js']
+		}
+	];
+
+	// The boulder starts at the first internship and tops out at the current role.
+	const route = [...experiences].reverse();
+	const n = route.length;
+
+	let track: HTMLElement;
+	let stage: HTMLElement;
+	let progress = $state(0);
+	let active = $state(0); // set by the wall when a hand closes on a role's hold
+	let expanded = $state<number | null>(null); // a role's full details, opened by a tap
+	let openOnArrival: number | null = null;
+
+	function reach(i: number) {
+		active = i;
+		if (openOnArrival === i) {
+			expanded = i;
+			openOnArrival = null;
+		} else if (expanded !== i) expanded = null;
+	}
+
+	// Scroll through the track drives the climb. Each role gets a stretch of scroll; the climber
+	// rests on its hold for the first part of that stretch, then climbs on during the rest.
+	const TAIL = 0.6; // extra stretch to read the last role before the section scrolls away
+	function measure() {
+		const scrollable = track.offsetHeight - stage.offsetHeight;
+		const p = Math.max(0, Math.min(1, (parseFloat(getComputedStyle(stage).top) - track.getBoundingClientRect().top) / scrollable));
+		const raw = p * (n - 1 + TAIL);
+		const i = Math.min(n - 1, Math.floor(raw));
+		const f = raw - i;
+		progress = i >= n - 1 ? n - 1 : i + Math.max(0, Math.min(1, (f - 0.3) / 0.6));
+	}
+
+	// tapping a role's hold, label or card: the current role opens or closes its details;
+	// another role is climbed to and opens on arrival
+	function pick(i: number) {
+		if (i === active) {
+			expanded = expanded === i ? null : i;
+			return;
+		}
+		openOnArrival = i;
+		climbTo(i);
+	}
+
+	function climbTo(i: number) {
+		const scrollable = track.offsetHeight - stage.offsetHeight;
+		const stickyTop = parseFloat(getComputedStyle(stage).top);
+		const trackTop = track.getBoundingClientRect().top + window.scrollY;
+		// land a little into the role's resting stretch
+		const p = (i + 0.15) / (n - 1 + TAIL);
+		window.scrollTo({ top: trackTop - stickyTop + p * scrollable + 1 });
+	}
+
+	onMount(() => {
+		let raf = 0;
+		const onScroll = () => {
+			cancelAnimationFrame(raf);
+			raf = requestAnimationFrame(measure);
+		};
+		measure();
+		window.addEventListener('scroll', onScroll, { passive: true });
+		window.addEventListener('resize', onScroll);
+		return () => {
+			cancelAnimationFrame(raf);
+			window.removeEventListener('scroll', onScroll);
+			window.removeEventListener('resize', onScroll);
+		};
+	});
+
+	const education = [
+		{
+			period: '2022 — 2026',
+			school: 'Manipal Institute of Technology Bengaluru',
+			degree: 'B.Tech, Computer Science and Engineering'
+		},
+		{
+			period: '2018 — 2022',
+			school: 'Delhi Public School, Vasant Kunj',
+			degree: ''
+		}
+	];
+</script>
+
+<section id="experience" class="section container" aria-labelledby="experience-title">
+	<h2 id="experience-title" class="section-marker" use:typeIn>// experience</h2>
+
+	<!-- Screen readers and search engines get every role as a plain list. -->
+	<ol class="sr-only">
+		{#each experiences as exp}
+			<li>
+				<h3>{exp.company}{#if exp.org}, {exp.org}{/if}</h3>
+				<p>{exp.role}, {exp.period}{#if exp.location}, {exp.location}{/if}</p>
+				<ul>
+					{#each exp.bullets as bullet}<li>{bullet}</li>{/each}
+				</ul>
+			</li>
+		{/each}
+	</ol>
+
+	<div class="track" bind:this={track} style="--n: {n}">
+		<div class="stage" bind:this={stage} aria-hidden="true">
+			<ClimbWall count={n} labels={route.map((r) => r.label)} {progress} onreach={reach} onpick={pick} />
+
+			<div class="cards" class:expanded={expanded === active}>
+				{#each route as exp, i}
+					{@const open = expanded === i}
+					<article class="role" class:shown={i === active} class:open>
+						<p class="period mono">{exp.period}</p>
+						<h3>{exp.company}{#if exp.org}<span class="sr">,</span> <span class="org">{exp.org}</span>{/if}</h3>
+						<p class="meta">
+							{exp.role}{#if exp.location}<span class="sr">,</span> <span class="loc">{exp.location}</span>{/if}
+						</p>
+						<p class="highlight">{exp.highlight}</p>
+						<button class="more mono" tabindex="-1" onclick={() => pick(i)}>
+							<span class="plus"></span>{open ? 'less' : 'details'}
+						</button>
+						<div class="details">
+							<div class="details-inner">
+								<ul class="bullets">
+									{#each exp.bullets as bullet, j}
+										<li style="--d: {j * 60}ms">{bullet}</li>
+									{/each}
+								</ul>
+								{#if exp.tags?.length}
+									<ul class="tags">
+										{#each exp.tags as tag}
+											<li class="tag">{tag}</li>
+										{/each}
+									</ul>
+								{/if}
+							</div>
+						</div>
+					</article>
+				{/each}
+			</div>
+		</div>
+	</div>
+
+	<h2 id="education-title" class="section-marker education-marker" use:typeIn>// education</h2>
+	<ul class="edu" use:reveal>
+		{#each education as ed (ed.school)}
+			<li class="item">
+				<p class="period mono">{ed.period}</p>
+				<div>
+					<h3>{ed.school}</h3>
+					{#if ed.degree}<p class="meta">{ed.degree}</p>{/if}
+				</div>
+			</li>
+		{/each}
+	</ul>
+</section>
+
+<style>
+	/* Scroll room for the climb (about two wheel flicks per role); the stage stays pinned while
+	   the track scrolls past. */
+	.track {
+		position: relative;
+		height: calc(100svh + (var(--n) - 0.4) * 22svh);
+	}
+	.stage {
+		position: sticky;
+		top: 4.5rem;
+		height: calc(100svh - 6rem);
+		min-height: 460px;
+		max-height: 820px;
+		border: 1px solid var(--line-soft);
+		border-radius: 10px;
+		background:
+			radial-gradient(90% 70% at 26% 40%, rgba(var(--tint-rgb), 0.03), transparent 70%),
+			var(--surface);
+		overflow: hidden;
+	}
+
+	/* The role card: revealed when the climber's hand closes on that role's hold. */
+	.cards {
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		left: 50%;
+		right: 0;
+		display: grid;
+		align-items: center;
+		padding: 2rem 2.5rem 2rem 1rem;
+		pointer-events: none;
+	}
+	.role {
+		grid-area: 1 / 1;
+		visibility: hidden;
+		opacity: 0;
+		transition: opacity 0.25s ease, visibility 0s linear 0.25s;
+	}
+	.role.shown {
+		visibility: visible;
+		opacity: 1;
+		pointer-events: auto;
+		transition: opacity 0.3s ease 0.05s;
+	}
+	.role > :not(.details) {
+		opacity: 0;
+		transform: translateY(8px);
+	}
+	.role.shown > :not(.details) {
+		animation: rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) var(--d, 0ms) both;
+	}
+	.role.shown .meta {
+		--d: 60ms;
+	}
+	.role.shown .highlight {
+		--d: 120ms;
+	}
+	.role.shown .more {
+		--d: 200ms;
+	}
+	.highlight {
+		font-size: var(--fs-body);
+		line-height: 1.6;
+		color: var(--text-dim);
+		margin: 0.9rem 0 0;
+		max-width: 46ch;
+	}
+	.more {
+		all: unset;
+		display: inline-flex;
+		align-items: center;
+		gap: 0.45rem;
+		margin-top: 0.9rem;
+		font-size: var(--fs-label);
+		color: var(--text-faint);
+		cursor: pointer;
+		transition: color 0.2s ease;
+	}
+	.more:hover,
+	.role.open .more {
+		color: var(--green);
+	}
+	.plus {
+		position: relative;
+		width: 8px;
+		height: 8px;
+	}
+	.plus::before,
+	.plus::after {
+		content: '';
+		position: absolute;
+		left: 0;
+		top: 3.5px;
+		width: 8px;
+		height: 1px;
+		background: currentColor;
+		transition: transform 0.3s ease;
+	}
+	.plus::after {
+		transform: rotate(90deg);
+	}
+	.role.open .plus::after {
+		transform: none;
+	}
+	/* the full role, only after a tap: grid rows 0fr -> 1fr */
+	.details {
+		display: grid;
+		grid-template-rows: 0fr;
+		opacity: 0;
+		transition: grid-template-rows 0.4s cubic-bezier(0.3, 0.7, 0.2, 1), opacity 0.3s ease;
+	}
+	.role.open .details {
+		grid-template-rows: 1fr;
+		opacity: 1;
+	}
+	.details-inner {
+		overflow: hidden;
+		min-height: 0;
+	}
+	.details .bullets li {
+		opacity: 0;
+		transform: translateY(6px);
+		transition: opacity 0.35s ease, transform 0.35s ease;
+	}
+	.role.open .details .bullets li {
+		opacity: 1;
+		transform: none;
+		transition-delay: calc(80ms + var(--d));
+	}
+	@keyframes rise {
+		to {
+			opacity: 1;
+			transform: none;
+		}
+	}
+
+	.period {
+		font-size: var(--fs-label);
+		color: var(--green);
+		margin: 0 0 0.6rem;
+	}
+	.edu {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 1.1rem;
+	}
+	.item {
+		display: grid;
+		grid-template-columns: 8.5rem 1fr;
+		gap: 0.2rem 1.5rem;
+	}
+	.item .period {
+		color: var(--text-faint);
+		white-space: nowrap;
+		margin: 0;
+		padding-top: 0.2rem;
+	}
+	h3 {
+		color: var(--text);
+		margin: 0 0 0.25rem;
+	}
+	/* the organisation and the location each get their own line */
+	.org {
+		display: block;
+		font-weight: 400;
+		color: var(--text);
+	}
+	.loc {
+		display: block;
+	}
+	.sr {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+	.meta {
+		font-size: var(--fs-meta);
+		color: var(--text-muted);
+		margin: 0;
+	}
+	.bullets {
+		list-style: disc;
+		margin: 0.9rem 0 0;
+		padding-left: 1.1rem;
+		display: flex;
+		flex-direction: column;
+		gap: 0.4rem;
+	}
+	.bullets li {
+		font-size: var(--fs-body);
+		line-height: 1.6;
+		color: var(--text-dim);
+	}
+	.bullets li::marker {
+		color: var(--ghost);
+	}
+	.tags {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.35rem;
+		list-style: none;
+		margin: 1rem 0 0;
+		padding: 0;
+	}
+	.education-marker {
+		margin: 4rem 0 1rem;
+	}
+
+	@media (max-width: 760px) {
+		.stage {
+			height: calc(100svh - 5.5rem);
+			max-height: none;
+		}
+		.cards {
+			top: 40%;
+			left: 0;
+			align-items: start;
+			padding: 1rem 1.1rem 1.5rem;
+			background: linear-gradient(to bottom, transparent, var(--surface) 1rem);
+			/* the longest role can scroll inside the card on small phones */
+			overflow-y: auto;
+			-webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 1.5rem), transparent);
+			mask-image: linear-gradient(to bottom, #000 calc(100% - 1.5rem), transparent);
+		}
+		/* on phones the card area below the wall is already solid */
+		.role .bullets {
+			margin-top: 0.7rem;
+		}
+		.role .bullets li {
+			font-size: 0.78rem;
+			line-height: 1.5;
+		}
+		.role .tags {
+			margin-top: 0.8rem;
+		}
+		.role h3 {
+			font-size: 0.95rem;
+		}
+		.highlight {
+			font-size: 0.84rem;
+			margin-top: 0.6rem;
+		}
+		/* an opened role takes more of the screen */
+		.cards {
+			transition: top 0.4s cubic-bezier(0.3, 0.7, 0.2, 1);
+		}
+		.cards.expanded {
+			top: 14%;
+		}
+	}
+	@media (max-width: 600px) {
+		.item {
+			grid-template-columns: 1fr;
+		}
+	}
+</style>

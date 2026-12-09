@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<!-- TODO(prakhar): rotate the terminal's sudo password before launch.
+		     current one (base64, so nobody reads it over my shoulder): aG90d2hlZWxz -->
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="color-scheme" content="dark light" />
+		<meta name="theme-color" content="#040F0F" />
+		<link rel="icon" href="%sveltekit.assets%/favicon.ico?v=2" sizes="any" />
+		<link rel="icon" href="%sveltekit.assets%/favicon-32.png?v=2" type="image/png" sizes="32x32" />
+		<link rel="apple-touch-icon" href="%sveltekit.assets%/apple-touch-icon.png?v=2" />
+		<script>
+			document.documentElement.classList.add('js');
+			// apply the saved theme before first paint, so a light-mode visitor never sees a dark flash
+			try {
+				if (localStorage.getItem('theme') === 'light') {
+					document.documentElement.dataset.theme = 'light';
+					document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#F0F7F4');
+				}
+			} catch (e) {}
+		</script>
+		<link rel="preconnect" href="https://fonts.googleapis.com" />
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
+		<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Fira+Code:wght@400;500;600;700&display=swap" rel="stylesheet" />
+		%sveltekit.head%
+	</head>
+	<body data-sveltekit-preload-data="hover">
+		<div style="display: contents">%sveltekit.body%</div>
+	</body>
+</html>
