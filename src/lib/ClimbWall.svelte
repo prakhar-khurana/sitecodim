@@ -511,6 +511,7 @@
 			ctx.fill();
 		}
 
+		let dustDt = 0;
 		function draw() {
 			ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
 			ctx.clearRect(0, 0, W, H);
@@ -538,20 +539,48 @@
 			for (const h of holds) if (h.role >= 0) drawLabel(h);
 			drawClimber(true);
 			drawClimber(false);
+			drawDust(dustDt);
 		}
 
 		// ---------------------------------------------------------------- loop
 		let T = 0;
-		let pace = 0.9; // steps per second
+		let pace = 2.4; // steps per second
 		let reached = -1;
 		let raf = 0;
 		let running = false;
 		let last = 0;
 
+		// chalk: a small puff off the hand when it closes on a role's hold
+		type Dust = { x: number; y: number; vx: number; vy: number; life: number; r: number };
+		const dust: Dust[] = [];
+		function puff(i: number) {
+			if (reduce) return;
+			const h = holds[roleHold(i)];
+			for (let n = 0; n < 14; n++) {
+				const a = Math.random() * Math.PI * 2, sp = 14 + Math.random() * 38;
+				dust.push({ x: h.x, y: h.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 12, life: 1, r: 1.2 + Math.random() * 2.2 });
+			}
+		}
+		function drawDust(dt: number) {
+			for (let n = dust.length - 1; n >= 0; n--) {
+				const d = dust[n];
+				d.life -= dt * 1.6;
+				if (d.life <= 0) { dust.splice(n, 1); continue; }
+				d.x += d.vx * dt; d.y += d.vy * dt;
+				d.vx *= 1 - dt * 3; d.vy = d.vy * (1 - dt * 3) + 30 * dt; // drag, then it drifts down
+				const p = toScreen(d.x, d.y);
+				ctx.fillStyle = `rgba(236, 240, 238, ${0.55 * d.life})`;
+				ctx.beginPath();
+				ctx.arc(p.x, p.y, d.r * k * (1.4 - d.life * 0.4), 0, Math.PI * 2);
+				ctx.fill();
+			}
+		}
+
 		function report() {
 			let r = 0;
 			for (let i = 0; i < count; i++) if (T >= i * STEPS_PER_ROLE - 0.001) r = i;
 			if (r !== reached) {
+				if (reached >= 0 && Math.abs(T - r * STEPS_PER_ROLE) < 0.001) puff(r);
 				reached = r;
 				onreach(r);
 			}
@@ -561,7 +590,6 @@
 			camY += (goal - camY) * rate;
 		};
 
-		let dwellRole = -1;
 		let dwellUntil = 0;
 		function frame(now: number) {
 			const dt = Math.min(1 / 30, (now - last) / 1000 || 1 / 60);
@@ -578,28 +606,28 @@
 				// Climb at a human pace: a steady speed, so every limb move gets its own smooth
 				// ease (foot up, a beat, then the hand reaches). The climber only stops with all four
 				// limbs on holds, never mid-reach. Far behind (a fast scroll), it hurries a little.
-				// The climber rests ~1.1s on every role it passes, so a hard scroll never skips one.
+				// Passing through a role on a hard scroll, it rests a beat there, so none is skipped.
 				const S = STEPS_PER_ROLE;
 				const stop = Math.round(target) * S;
 				const d = stop - T;
 				const nearest = Math.round(T / S);
 				const atRole = Math.abs(T / S - nearest) < 0.001;
-				if (!atRole) dwellRole = -1;
-				else if (d !== 0 && !quickFlag && dwellRole !== nearest) {
-					dwellRole = nearest;
-					dwellUntil = now + 1100;
-				}
+				// rest only when passing THROUGH a role on the way somewhere further (a hard free
+				// scroll), never before setting off: a new target starts the climb on the same frame
 				const holding = atRole && !quickFlag && d !== 0 && now < dwellUntil;
-				const want = Math.min(2.4, 1.2 + Math.max(0, Math.abs(d) - 1) * 0.4);
-				pace += (want - pace) * Math.min(1, dt * 2);
-				if (!holding) {
+				const want = Math.min(3.6, 2.4 + Math.max(0, Math.abs(d) - S) * 0.35);
+				pace += (want - pace) * Math.min(1, dt * 6);
+				if (!holding && d !== 0) {
 					const v = Math.sign(d) * pace * dt;
 					if (Math.abs(v) >= Math.abs(d)) T = stop;
 					else {
-						// never step over a role's hold: land on it exactly, so the dwell below runs at every
-						// role on the way (a hard scroll can no longer blitz past one)
+						// never step over a role's hold: land on it exactly, so a hard scroll still stops
+						// at every role on the way
 						const next = v > 0 ? (atRole ? nearest + 1 : Math.ceil(T / S)) * S : (atRole ? nearest - 1 : Math.floor(T / S)) * S;
-						T = Math.abs(v) >= Math.abs(next - T) ? next : T + v;
+						if (Math.abs(v) >= Math.abs(next - T)) {
+							T = next;
+							if (next !== stop) dwellUntil = now + 900; // passing through: a beat on this role
+						} else T = T + v;
 					}
 				}
 			}
@@ -608,7 +636,9 @@
 			step(dt / 2, e);
 			followCam(Math.min(1, dt * 3));
 			report();
+			dustDt = dt;
 			draw();
+			dustDt = 0;
 			if (running) raf = requestAnimationFrame(frame);
 		}
 

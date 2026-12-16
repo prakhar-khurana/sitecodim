@@ -156,8 +156,10 @@
 			const probe = document.createElement('canvas').getContext('2d')!;
 			const font = (p: number) => `900 ${p}px "Arial Black","Helvetica Neue",Arial,sans-serif`;
 			const gap = Math.round(W * 0.012), capW = pitch * 10; // room for the caret block
+			const letters = [...WORD], track = 0.055; // letter-spacing, in em
 			probe.font = font(100);
-			const fs = (100 * (W - capW - gap * 1.5)) / probe.measureText(WORD).width;
+			const adv = letters.map((c) => probe.measureText(c).width / 100); // advance per px of font size
+			const fs = (W - capW - gap * 1.5) / (adv.reduce((a, v) => a + v, 0) + track * (letters.length - 1));
 			probe.font = font(fs);
 			const capH = probe.measureText('P').actualBoundingBoxAscent;
 			const sy = W < 600 ? 2.6 : 1.3;
@@ -176,7 +178,11 @@
 			b.save();
 			b.translate(0, rows * pitch - pitch * 2);
 			b.scale(1, sy);
-			b.fillText(WORD, 0, 0);
+			let lx = 0;
+			letters.forEach((c, i) => {
+				b.fillText(c, lx, 0);
+				lx += (adv[i] + track) * fs;
+			});
 			b.restore();
 			const small = document.createElement('canvas');
 			small.width = cols;
@@ -484,12 +490,19 @@
 	});
 </script>
 
-<footer class="site-footer" bind:this={footer}>
+<footer id="contact" class="site-footer" bind:this={footer}>
 	<div class="container wrap">
 		<div class="foot-top">
 			<div class="lead">
-				<p>Software engineer. Systems, AI and security.</p>
-				<a class="mailto mono" href="mailto:{site.email}">{site.email}</a>
+				<p class="type">Btw my typing speed is 110<br />Do you want to challenge me :&gt;</p>
+				<p class="lede">Hiring, building something hard, or just curious about the work? My inbox is open.</p>
+				<a class="cta mono" href="mailto:{site.email}">
+					<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+						<path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" />
+						<polyline points="22,6 12,13 2,6" />
+					</svg>
+					{site.email}
+				</a>
 			</div>
 			<div>
 				<h2 class="mono">Work</h2>
@@ -560,7 +573,7 @@
 	}
 	.foot-top {
 		display: grid;
-		grid-template-columns: 1.4fr 1fr 1fr 1fr;
+		grid-template-columns: 1.7fr 0.8fr 0.8fr 0.8fr;
 		gap: 2rem;
 		padding: 3rem 0 2.5rem;
 		border-bottom: 1px solid var(--line);
@@ -598,20 +611,37 @@
 	.foot-top button:focus-visible {
 		color: var(--text);
 	}
-	.lead p {
-		margin: 0 0 1rem;
+	.lead .type {
+		margin: 0 0 1.1rem;
 		font-size: 1rem;
-		line-height: 1.4;
+		line-height: 1.5;
 		color: var(--text);
-		max-width: 16rem;
 	}
-	.lead .mailto {
-		display: inline-block;
-		color: var(--text);
-		border-bottom: 1px solid var(--line);
-		padding: 0.35rem 0 2px;
+	.lead .lede {
+		margin: 0 0 1.1rem;
+		max-width: 20rem;
+		font-size: 0.78rem;
+		line-height: 1.7;
+		color: var(--text-muted);
+	}
+	.lead .cta {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.6rem;
+		padding: 0.7rem 0.9rem;
+		border: 1px solid var(--line);
+		border-radius: 2px;
 		font-size: 0.72rem;
+		color: var(--text);
+		background: rgba(var(--tint-rgb), 0.03);
 		word-break: break-all;
+		transition: border-color 0.2s ease, background 0.2s ease;
+	}
+	.lead .cta:hover,
+	.lead .cta:focus-visible {
+		color: var(--text);
+		border-color: rgba(var(--tint-rgb), 0.25);
+		background: rgba(var(--tint-rgb), 0.06);
 	}
 	kbd {
 		font: inherit;

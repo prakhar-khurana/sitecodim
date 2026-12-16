@@ -138,7 +138,9 @@
 	// Scroll through the track drives the climb. Each role gets a stretch of scroll; the climber
 	// rests on its hold for the first part of that stretch, then climbs on during the rest.
 	const TAIL = 0.6; // extra stretch to read the last role before the section scrolls away
+	let steering = false; // a step is in flight: the wall already has its target, ignore the scroll
 	function measure() {
+		if (steering) return;
 		const scrollable = track.offsetHeight - stage.offsetHeight;
 		const p = Math.max(0, Math.min(1, (parseFloat(getComputedStyle(stage).top) - track.getBoundingClientRect().top) / scrollable));
 		const raw = p * (n - 1 + TAIL);
@@ -198,16 +200,17 @@
 		locked = false;
 		stepTarget = null;
 	}
-	function scrollToY(top: number, ms = 600) {
+	function scrollToY(top: number, ms = 450, done?: () => void) {
 		cancelAnimationFrame(tweenRaf);
 		const from = window.scrollY, d = top - from;
-		if (Math.abs(d) < 2) return;
+		if (Math.abs(d) < 2) return done?.();
 		const t0 = performance.now();
-		const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+		const ease = (t: number) => 1 - Math.pow(1 - t, 3); // moves on the first frame, settles softly
 		const f = (now: number) => {
 			const t = Math.min(1, (now - t0) / ms);
 			window.scrollTo({ top: from + d * ease(t), behavior: 'instant' });
 			if (t < 1) tweenRaf = requestAnimationFrame(f);
+			else done?.();
 		};
 		tweenRaf = requestAnimationFrame(f);
 	}
@@ -219,12 +222,18 @@
 		if (t >= 0 && t <= n - 1) {
 			stepTarget = t;
 			lockT = setTimeout(unlock, 2400); // safety: never stay locked
-			scrollToY(roleY(t));
+			// the climber sets off on this frame; the page scroll follows underneath
+			progress = t;
+			steering = true;
+			scrollToY(roleY(t), 450, () => {
+				steering = false;
+				measure();
+			});
 		} else {
 			// off either end: leave the wall and let the page carry on
 			const { start, end } = pinSpan();
 			lockT = setTimeout(unlock, 800);
-			scrollToY(d > 0 ? end + 4 : start - 4, 500);
+			scrollToY(d > 0 ? end + 4 : start - 4, 420);
 		}
 	}
 	function inSpan(y = window.scrollY) {
