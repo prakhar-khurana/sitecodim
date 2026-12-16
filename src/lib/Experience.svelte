@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { typeIn } from './typein';
 	import { reveal } from './reveal';
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import ClimbWall from './ClimbWall.svelte';
 
 	type Role = {
@@ -167,12 +167,56 @@
 	// another role is jumped to directly (and, from the wall, opens on arrival)
 	function pick(i: number, openIt = true) {
 		if (i === active) {
-			expanded = expanded === i ? null : i;
+			toggleDetails(i);
 			return;
 		}
 		openOnArrival = openIt ? i : null;
 		jumpTo(i);
 	}
+	// On phones an opened role is a sheet over the wall. It rises out of the card itself: the
+	// heading starts exactly where it was and glides to the top while the bullets unfold, and on
+	// close it sinks back into place before the card folds up, so nothing ever jumps.
+	let sheetShift = 0;
+	let sheetAnim: Animation | null = null;
+	let fadeAnim: Animation | null = null;
+	async function toggleDetails(i: number) {
+		const opening = expanded !== i;
+		const sheet = matchMedia('(max-width: 760px)').matches && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+		if (!sheet || !cards?.animate) {
+			expanded = opening ? i : null;
+			return;
+		}
+		sheetAnim?.cancel();
+		fadeAnim?.cancel();
+		const headTop = () => cards.querySelector('.role.shown')?.getBoundingClientRect().top ?? 0;
+		if (opening) {
+			const before = headTop();
+			expanded = i;
+			await tick();
+			sheetShift = Math.max(0, before - headTop());
+			sheetAnim = cards.animate([{ transform: `translateY(${sheetShift}px)` }, { transform: 'none' }], {
+				duration: 480,
+				easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)'
+			});
+		} else {
+			const inner = cards.querySelector<HTMLElement>('.role.shown .details-inner');
+			fadeAnim = inner?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, easing: 'ease-out', fill: 'forwards' }) ?? null;
+			cards.scrollTo({ top: 0, behavior: 'smooth' });
+			sheetAnim = cards.animate([{ transform: 'none' }, { transform: `translateY(${sheetShift}px)` }], {
+				duration: 340,
+				easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
+				fill: 'forwards'
+			});
+			const anim = sheetAnim;
+			await anim.finished.catch(() => {});
+			if (sheetAnim !== anim) return; // reopened mid-close
+			expanded = null;
+			await tick();
+			anim.cancel();
+			fadeAnim?.cancel();
+		}
+	}
+
 	// Straight to a role, however far: the card and pill switch now, the page glides there, and the
 	// climber scrambles up (or down) the route at speed without stopping at the holds in between.
 	function jumpTo(i: number) {
@@ -780,17 +824,20 @@
 			padding: 3.9rem 1.25rem 2.5rem;
 			-webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 2rem), transparent);
 			mask-image: linear-gradient(to bottom, #000 calc(100% - 2rem), transparent);
-			animation: sheet 0.38s cubic-bezier(0.2, 0.8, 0.2, 1);
 		}
 		.cards.expanded .role .bullets li {
 			font-size: 0.84rem;
 			line-height: 1.6;
 		}
-		@keyframes sheet {
-			from {
-				opacity: 0;
-				transform: translateY(24px);
-			}
+		/* back in the slot under the wall, a role folds instantly (the sheet has already sunk back),
+		   so the wall never resizes mid-transition */
+		.cards:not(.expanded) .highlight,
+		.cards:not(.expanded) .details,
+		.cards:not(.expanded) .details .bullets li {
+			transition: none;
+		}
+		.cards.expanded {
+			will-change: transform;
 		}
 		.switcher::-webkit-scrollbar {
 			display: none;
