@@ -2,8 +2,9 @@
 	import '../app.css';
 	import Hero from '$lib/Hero.svelte';
 	import Neko from '$lib/Neko.svelte';
+	import Footer from '$lib/Footer.svelte';
 	import Terminal from '$lib/Terminal.svelte';
-	import { FLAGS, BF_PROGRAM, found, terminalOpen } from '$lib/ctf';
+	import { FLAGS, found, terminalOpen } from '$lib/ctf';
 	import Experience from '$lib/Experience.svelte';
 	import Projects from '$lib/Projects.svelte';
 	import Me from '$lib/Me.svelte';
@@ -33,6 +34,43 @@
 	let nowPlaying = $state(-1);
 	let menuBtn = $state<HTMLButtonElement | undefined>();
 
+	// The record spins while the menu is open, and always finishes its lap when it closes: it
+	// spins down to the next full turn instead of snapping back to where it started.
+	let discEl = $state<SVGSVGElement | undefined>();
+	let ang = 0, vel = 0, discRaf = 0, lastT = 0;
+	let settle: { from: number; to: number; t0: number; dur: number } | null = null;
+	const SPIN = 220; // degrees a second
+	function discLoop(t: number) {
+		const dt = Math.min(0.05, (t - lastT) / 1000);
+		lastT = t;
+		if (menuOpen) {
+			settle = null;
+			vel += (SPIN - vel) * Math.min(1, dt * 5);
+			ang += vel * dt;
+		} else {
+			if (!settle) {
+				let to = Math.ceil(ang / 360) * 360;
+				if (to - ang < 40) to += 360;
+				settle = { from: ang, to, t0: t, dur: Math.max(500, ((2 * (to - ang)) / Math.max(vel, 90)) * 1000) };
+			}
+			const k = Math.min(1, (t - settle.t0) / settle.dur);
+			ang = settle.from + (settle.to - settle.from) * (1 - (1 - k) * (1 - k));
+			vel = ((2 * (settle.to - settle.from)) / settle.dur) * 1000 * (1 - k);
+			if (k >= 1) {
+				ang = 0; vel = 0; settle = null; discRaf = 0;
+				if (discEl) discEl.style.transform = '';
+				return;
+			}
+		}
+		if (discEl) discEl.style.transform = `rotate(${ang}deg)`;
+		discRaf = requestAnimationFrame(discLoop);
+	}
+	function spinDisc() {
+		if (discRaf || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+		lastT = performance.now();
+		discRaf = requestAnimationFrame(discLoop);
+	}
+
 	function readNeedle() {
 		const anchor = window.innerHeight * 0.35;
 		played = tracks.map((t) => {
@@ -44,8 +82,13 @@
 	function setMenu(open: boolean, focusFirst = false) {
 		if (open === menuOpen) return;
 		if (open) readNeedle();
+		// the circle grows to exactly the far corner of the sheet (not past it), so it never
+		// rushes through the visible part and then idles through the rest
+		const m = document.getElementById('menu');
+		if (m) m.style.setProperty('--r', Math.ceil(Math.hypot(m.offsetWidth, m.offsetHeight + 30)) + 8 + 'px');
 		menuOpen = open;
 		document.documentElement.classList.toggle('menu-open', open);
+		spinDisc();
 		if (open && focusFirst) setTimeout(() => document.querySelector<HTMLElement>('#menu a')?.focus({ preventScroll: true }), 60);
 		else if (document.activeElement?.closest('#menu')) menuBtn?.focus({ preventScroll: true });
 	}
@@ -146,7 +189,7 @@
 			onclick={(e) => setMenu(!menuOpen, e.detail === 0)}
 		>
 			<!-- a record: it spins while the menu is open -->
-			<svg class="disc" width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true" focusable="false">
+			<svg class="disc" bind:this={discEl} width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true" focusable="false">
 				<circle cx="14" cy="14" r="12" />
 				<circle cx="14" cy="14" r="8.6" stroke-opacity="0.45" />
 				<circle cx="14" cy="14" r="5.4" stroke-opacity="0.3" />
@@ -160,7 +203,6 @@
 
 <div class="menu-scrim" class:open={menuOpen} onclick={() => setMenu(false)} aria-hidden="true"></div>
 <div id="menu" class="menu mono" class:open={menuOpen} inert={!menuOpen} role="dialog" aria-label="Site menu">
-	<p class="side" aria-hidden="true">side A</p>
 	<ol class="tracklist">
 		{#each tracks as t, i}
 			<li style="--i: {i}" class:now={i === nowPlaying}>
@@ -198,14 +240,7 @@
 <Neko />
 <Terminal />
 
-<footer class="site-footer">
-	<div class="container footer-inner mono">
-		<span>© {new Date().getFullYear()} {site.name}</span>
-		<img class="badge" src="/badge-88x31.png" width="88" height="31" alt="PK 88x31 web badge: curious? look :)" />
-		<span>Built with SvelteKit · press <kbd>`</kbd></span>
-	</div>
-	<p class="container noise mono" aria-hidden="true">{#each BF_PROGRAM as ch}<span>{ch}</span>{/each}</p>
-</footer>
+<Footer />
 
 <style>
 	.site-header {
@@ -244,20 +279,6 @@
 	main {
 		min-height: 100vh;
 		outline: none;
-	}
-	.site-footer {
-		border-top: 1px solid var(--line);
-	}
-	.footer-inner {
-		align-items: center;
-		display: flex;
-		flex-wrap: wrap;
-		justify-content: space-between;
-		gap: 0.5rem 1.5rem;
-		padding-top: 1.75rem;
-		padding-bottom: 1.75rem;
-		font-size: 0.7rem;
-		color: var(--text-faint);
 	}
 	nav ul {
 		align-items: center;
@@ -310,40 +331,6 @@
 	.theme-btn:active {
 		transform: scale(0.9);
 	}
-	.badge {
-		image-rendering: pixelated;
-		display: block;
-	}
-	kbd {
-		font: inherit;
-		border: 1px solid var(--line);
-		border-radius: 2px;
-		padding: 0 0.3rem;
-	}
-	/* CRT phosphor: a character lights up under the cursor and slowly fades back. */
-	.noise span {
-		transition: color 1.4s ease-out, text-shadow 1.4s ease-out;
-	}
-	@media (hover: hover) {
-		.noise span:hover {
-			color: var(--green);
-			text-shadow: 0 0 6px rgba(var(--green-rgb), 0.8);
-			transition: none;
-		}
-	}
-	/* The "noise" is a program. It is meant to be faint, not hidden. */
-	.noise {
-		margin-top: 0;
-		padding-bottom: 1.25rem;
-		font-size: 0.55rem;
-		line-height: 1.4;
-		color: var(--ghost-2);
-		word-break: break-all;
-		user-select: all;
-		/* JetBrains Mono turns "<-" into an arrow; the program must render character for character. */
-		font-variant-ligatures: none;
-		font-feature-settings: 'liga' 0, 'calt' 0;
-	}
 	.menu-btn,
 	.menu,
 	.menu-scrim {
@@ -375,18 +362,9 @@
 		.menu-btn.open {
 			color: var(--green);
 		}
-		.disc {
-			transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
-		}
 		.disc .label {
 			fill: rgba(var(--green-rgb), 0.18);
 			stroke: none;
-		}
-		.menu-btn.open .disc {
-			animation: spin 3.2s linear infinite;
-		}
-		.menu-btn:active .disc {
-			transform: scale(0.88);
 		}
 		.menu-scrim {
 			display: block;
@@ -419,22 +397,16 @@
 				rgba(var(--tint-rgb), 0.045) 9px 10px
 			);
 			visibility: hidden;
+			will-change: clip-path;
 			clip-path: circle(0 at calc(100% - 1.9rem) -1.75rem);
-			transition: clip-path 0.42s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s linear 0.42s;
+			transition: clip-path 0.4s cubic-bezier(0.5, 0, 0.75, 0.4), visibility 0s linear 0.4s;
 			max-height: calc(100svh - 3.5rem);
 			overflow-y: auto;
 		}
 		.menu.open {
 			visibility: visible;
-			clip-path: circle(160% at calc(100% - 1.9rem) -1.75rem);
-			transition: clip-path 0.55s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s;
-		}
-		.side {
-			margin: 0 0 0.4rem;
-			font-size: 0.62rem;
-			letter-spacing: 0.18em;
-			text-transform: uppercase;
-			color: var(--text-faint);
+			clip-path: circle(var(--r, 160%) at calc(100% - 1.9rem) -1.75rem);
+			transition: clip-path 0.55s cubic-bezier(0.3, 0.7, 0.2, 1), visibility 0s;
 		}
 		.tracklist {
 			list-style: none;
@@ -572,18 +544,11 @@
 			opacity: 1;
 			transition: opacity 0.15s ease;
 		}
-		.menu-btn.open .disc {
-			animation: none;
-		}
 		.tracklist li,
 		.flip,
 		.groove i {
 			transition: none !important;
 		}
 	}
-	@keyframes spin {
-		to {
-			transform: rotate(360deg);
-		}
-	}
+
 </style>

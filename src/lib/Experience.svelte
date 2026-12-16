@@ -124,6 +124,10 @@
 
 	function reach(i: number) {
 		active = i;
+		if (stepTarget === i) {
+			clearTimeout(lockT);
+			lockT = setTimeout(unlock, 140); // a beat on the hold before the next swipe counts
+		}
 		if (openOnArrival === i) {
 			expanded = i;
 			openOnArrival = null;
@@ -140,6 +144,12 @@
 		const raw = p * (n - 1 + TAIL);
 		// the climber rounds to the nearest role, so it never parks between two holds
 		progress = Math.min(n - 1, raw);
+		// a fling that started outside the wall must not carry the climber past a boulder:
+		// catch it at the next one (touch devices only, and never while a finger is down)
+		if (coarse && !locked && !touching && inSpan()) {
+			const idx = Math.round(progress);
+			if (Math.abs(idx - active) > 1) window.scrollTo({ top: roleY(active + Math.sign(idx - active)), behavior: 'instant' });
+		}
 	}
 
 	// tapping a role's hold, label or card: the current role opens or closes its details;
@@ -155,13 +165,76 @@
 		climbTo(i);
 	}
 
-	function climbTo(i: number) {
+	// the page scroll position at which role i is resting
+	function roleY(i: number) {
 		const scrollable = track.offsetHeight - stage.offsetHeight;
 		const stickyTop = parseFloat(getComputedStyle(stage).top);
 		const trackTop = track.getBoundingClientRect().top + window.scrollY;
 		// land a little into the role's resting stretch
 		const p = (i + 0.15) / (n - 1 + TAIL);
-		window.scrollTo({ top: trackTop - stickyTop + p * scrollable + 1 });
+		return trackTop - stickyTop + p * scrollable + 1;
+	}
+	function climbTo(i: number) {
+		window.scrollTo({ top: roleY(i) });
+	}
+	// the span of page scroll over which the stage is pinned
+	function pinSpan() {
+		const scrollable = track.offsetHeight - stage.offsetHeight;
+		const stickyTop = parseFloat(getComputedStyle(stage).top);
+		const start = track.getBoundingClientRect().top + window.scrollY - stickyTop;
+		return { start, end: start + scrollable };
+	}
+
+	// ---- one swipe, one boulder. While the wall is pinned, a wheel flick, a swipe or a key press moves
+	// the climber exactly one role (whatever the device or how hard the flick), then ignores the
+	// rest of that gesture. Past the last role it carries on to the next section.
+	let locked = false;
+	let touching = false;
+	const coarse = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
+	let stepTarget: number | null = null;
+	let lockT: ReturnType<typeof setTimeout> | undefined;
+	let tweenRaf = 0;
+	function unlock() {
+		locked = false;
+		stepTarget = null;
+	}
+	function scrollToY(top: number, ms = 600) {
+		cancelAnimationFrame(tweenRaf);
+		const from = window.scrollY, d = top - from;
+		if (Math.abs(d) < 2) return;
+		const t0 = performance.now();
+		const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+		const f = (now: number) => {
+			const t = Math.min(1, (now - t0) / ms);
+			window.scrollTo({ top: from + d * ease(t), behavior: 'instant' });
+			if (t < 1) tweenRaf = requestAnimationFrame(f);
+		};
+		tweenRaf = requestAnimationFrame(f);
+	}
+	function step(d: 1 | -1) {
+		if (locked) return;
+		const t = active + d;
+		locked = true;
+		clearTimeout(lockT);
+		if (t >= 0 && t <= n - 1) {
+			stepTarget = t;
+			lockT = setTimeout(unlock, 2400); // safety: never stay locked
+			scrollToY(roleY(t));
+		} else {
+			// off either end: leave the wall and let the page carry on
+			const { start, end } = pinSpan();
+			lockT = setTimeout(unlock, 800);
+			scrollToY(d > 0 ? end + 4 : start - 4, 500);
+		}
+	}
+	function inSpan(y = window.scrollY) {
+		const { start, end } = pinSpan();
+		return y >= start - 1 && y <= end + 1;
+	}
+	// an opened role can be taller than the panel, and then it scrolls by itself
+	function overCard(target: EventTarget | null) {
+		const el = (target as HTMLElement | null)?.closest?.('.cards') as HTMLElement | null;
+		return !!el && el.scrollHeight > el.clientHeight + 2;
 	}
 
 	onMount(() => {
@@ -171,12 +244,66 @@
 			raf = requestAnimationFrame(measure);
 		};
 		measure();
+
+		let lastWheel = 0;
+		const onWheel = (e: WheelEvent) => {
+			if (e.ctrlKey || Math.abs(e.deltaY) < Math.abs(e.deltaX) || !inSpan() || overCard(e.target)) return;
+			e.preventDefault();
+			const now = performance.now();
+			const quiet = now - lastWheel > 140; // trackpad inertia keeps the stream alive: wait for a gap
+			lastWheel = now;
+			if (quiet && Math.abs(e.deltaY) > 2) step(e.deltaY > 0 ? 1 : -1);
+		};
+		let tStart = 0, tY = 0, tActive = false, tDone = false;
+		const onTouchStart = (e: TouchEvent) => {
+			touching = true;
+			tActive = e.touches.length === 1 && inSpan() && !overCard(e.target);
+			tDone = false;
+			tY = tStart = e.touches[0].clientY;
+		};
+		const onTouchMove = (e: TouchEvent) => {
+			if (!tActive) return;
+			e.preventDefault();
+			tY = e.touches[0].clientY;
+			if (!tDone && Math.abs(tY - tStart) > 26) {
+				tDone = true;
+				step(tStart - tY > 0 ? 1 : -1);
+			}
+		};
+		const onTouchEnd = () => {
+			tActive = false;
+			touching = false;
+		};
+		const onKey = (e: KeyboardEvent) => {
+			if (e.altKey || e.ctrlKey || e.metaKey || !inSpan()) return;
+			const el = e.target as HTMLElement;
+			if (el?.closest?.('input, textarea, select, button, a, [contenteditable]')) return;
+			const down = e.key === 'ArrowDown' || e.key === 'PageDown' || (e.key === ' ' && !e.shiftKey);
+			const up = e.key === 'ArrowUp' || e.key === 'PageUp' || (e.key === ' ' && e.shiftKey);
+			if (!down && !up) return;
+			e.preventDefault();
+			step(down ? 1 : -1);
+		};
+		window.addEventListener('wheel', onWheel, { passive: false });
+		window.addEventListener('touchstart', onTouchStart, { passive: true });
+		window.addEventListener('touchmove', onTouchMove, { passive: false });
+		window.addEventListener('touchend', onTouchEnd, { passive: true });
+		window.addEventListener('touchcancel', onTouchEnd, { passive: true });
+		window.addEventListener('keydown', onKey);
 		window.addEventListener('scroll', onScroll, { passive: true });
 		window.addEventListener('resize', onScroll);
 		return () => {
 			cancelAnimationFrame(raf);
 			window.removeEventListener('scroll', onScroll);
 			window.removeEventListener('resize', onScroll);
+			window.removeEventListener('wheel', onWheel);
+			window.removeEventListener('touchstart', onTouchStart);
+			window.removeEventListener('touchmove', onTouchMove);
+			window.removeEventListener('touchend', onTouchEnd);
+			window.removeEventListener('touchcancel', onTouchEnd);
+			window.removeEventListener('keydown', onKey);
+			cancelAnimationFrame(tweenRaf);
+			clearTimeout(lockT);
 		};
 	});
 

@@ -429,18 +429,47 @@
 			border-color: var(--line);
 		}
 	}
-	/* phones: stack the sleeve above its text so the revealed record never squeezes it */
+	/* phones: the controls sit to the right of the record, the text runs full width below */
 	@media (max-width: 480px) {
 		.vinyl {
-			flex-direction: column;
-			align-items: flex-start;
-			gap: 1rem;
+			display: grid;
+			grid-template-columns: auto minmax(0, 1fr);
+			align-items: center;
+			column-gap: 1rem;
+			row-gap: 0;
 		}
 		.meta {
-			max-width: 100%;
+			display: contents;
+		}
+		.meta > :not(.controls) {
+			grid-column: 1 / -1;
+		}
+		.kicker {
+			margin-top: 1rem;
+		}
+		.controls {
+			grid-column: 2;
+			grid-row: 1;
+			flex-direction: column;
+			align-items: flex-start;
+			gap: 0.7rem;
+		}
+		/* once the record is pulled all the way out there is no room beside it */
+		.vinyl.is-revealed .controls {
+			grid-column: 1 / -1;
+			grid-row: 2;
+			flex-direction: row;
+			align-items: center;
+			margin-top: 0.9rem;
+		}
+		.vinyl.is-revealed .kicker {
+			margin-top: 0.9rem;
 		}
 		.pv {
 			padding: 0.6rem 0.9rem;
+		}
+		.small {
+			padding: 0.3rem 0;
 		}
 	}
 	.err {

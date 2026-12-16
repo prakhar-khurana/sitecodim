@@ -7,12 +7,15 @@
 	// if the record player is on screen, walks over and sits on the sleeve to listen.
 	import { onMount } from 'svelte';
 	import { listening } from './music';
+	import { cat } from './cat';
 
 	type NekoInstance = {
 		element: HTMLDivElement;
 		mouseX: number;
 		mouseY: number;
 		hasMouseMoved: boolean;
+		logicX: number;
+		logicY: number;
 		stop(): void;
 		destroy(): void;
 	};
@@ -27,6 +30,7 @@
 		let cancelled = false;
 		let unsub = () => {};
 		let targetTimer: ReturnType<typeof setInterval> | undefined;
+		let posRaf = 0;
 		const w = window as NekoWindow;
 
 		// Where the cat should go while listening (viewport px), or null to chase the cursor.
@@ -47,12 +51,16 @@
 			let realY = n.mouseY ?? 0;
 			Object.defineProperty(n, 'mouseX', {
 				configurable: true,
-				get: () => (target ? target.x : realX),
+				get: () => {
+					// the footer's goal (laser, yarn, bowl) wins while the footer is on screen
+					if (cat.goal) n.hasMouseMoved = true;
+					return cat.goal ? cat.goal.x : target ? target.x : realX;
+				},
 				set: (v: number) => (realX = v)
 			});
 			Object.defineProperty(n, 'mouseY', {
 				configurable: true,
-				get: () => (target ? target.y : realY),
+				get: () => (cat.goal ? cat.goal.y : target ? target.y : realY),
 				set: (v: number) => (realY = v)
 			});
 		}
@@ -87,6 +95,15 @@
 				'</svg><span class="neko-note n1">♪</span><span class="neko-note n2">♫</span>';
 			neko.element.appendChild(gear);
 			unsub = listening.subscribe(setListening);
+			// tell the footer where the cat is, so it can play with it
+			const track = () => {
+				if (cancelled || !neko) return;
+				cat.on = true;
+				cat.x = neko.logicX + 16;
+				cat.y = neko.logicY + 28;
+				posRaf = requestAnimationFrame(track);
+			};
+			track();
 		};
 
 		let script = document.querySelector<HTMLScriptElement>('script[data-neko]');
@@ -104,6 +121,9 @@
 
 		return () => {
 			cancelled = true;
+			cancelAnimationFrame(posRaf);
+			cat.on = false;
+			cat.goal = null;
 			unsub();
 			clearInterval(targetTimer);
 			script?.removeEventListener('load', start);
