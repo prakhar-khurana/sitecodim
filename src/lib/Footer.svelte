@@ -1,8 +1,8 @@
 <script lang="ts">
 	// The footer: PRAKHAR as a dot-matrix display. Light comes from the cursor, a click ripple and an
 	// idle sweep; a cell only ever gets brighter and cools, it never changes shape. On a real mouse
-	// the cursor is also a laser for the cat (Neko), which has a food bowl on the baseline and will
-	// play with a ball of yarn you throw. The Brainf*** program and the 88x31 badge stay.
+	// a red laser dot follows the cursor (which stays visible) for the cat (Neko) to chase; the cat
+	// has a food bowl on the baseline. The Brainf*** program and the 88x31 badge stay.
 	import { onMount } from 'svelte';
 	import { BF_PROGRAM, FLAGS, found, terminalOpen } from './ctf';
 	import { site } from './site';
@@ -15,7 +15,6 @@
 	let footer: HTMLElement;
 	let stage: HTMLElement;
 	let wm: HTMLCanvasElement;
-	let fx: HTMLCanvasElement;
 	let laser: HTMLElement;
 	let bowl: HTMLElement;
 
@@ -50,16 +49,6 @@
 			}
 		}
 		return `<svg viewBox="0 0 22 ${Ht}" width="40" height="22"><g class="kib">${kib}</g>${body}</svg>`;
-	}
-	function yarnSVG(f: number) {
-		let g = '';
-		for (let y = 0; y < 12; y++)
-			for (let x = 0; x < 12; x++) {
-				const d = Math.hypot(x - 5.5, y - 5.5);
-				if (d > 5.6) continue;
-				g += px(x, y, d > 4.6 ? INK : (x + y + f) % 5 === 0 || (x - y + f * 2 + 12) % 7 === 0 ? '#ffd0d0' : RED);
-			}
-		return `<svg viewBox="0 0 12 12" width="26" height="26">${g}</svg>`;
 	}
 
 	// ------------------------------------------------------------ Brainf*** on touch
@@ -113,13 +102,11 @@
 
 	onMount(() => {
 		const ctx = wm.getContext('2d')!;
-		const fxc = fx.getContext('2d')!;
 		const fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
 		const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 		const cssv = (n: string) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 
 		bowl.innerHTML = bowlSVG();
-		const yarnFrames = [0, 1, 2, 3].map(yarnSVG);
 
 		// ------------------------------------------------------------ the dot matrix
 		const LV = 16;
@@ -200,8 +187,6 @@
 			wm.height = Math.round(rows * pitch * dpr);
 			wm.style.width = cols * pitch + 'px';
 			wm.style.height = rows * pitch + 'px';
-			fx.width = Math.round(innerWidth * dpr);
-			fx.height = Math.round(innerHeight * dpr);
 			palette();
 			ready = true;
 		}
@@ -222,6 +207,13 @@
 				}
 		}
 		const ripples: { x: number; y: number; r: number }[] = [];
+		// a click sends a ripple through the letters
+		const onDown = (e: PointerEvent) => {
+			if (!inFooter(e.clientX, e.clientY)) return;
+			if ((e.target as HTMLElement).closest('a,button,.noise,.badge,.neko')) return;
+			const r = stage.getBoundingClientRect();
+			ripples.push({ x: e.clientX - r.left, y: e.clientY - r.top, r: 0 });
+		};
 
 		// ------------------------------------------------------------ pointer
 		const P = { x: 0, y: 0, inside: false, last: -1e9, leftAt: -1e9 };
@@ -247,8 +239,7 @@
 				P.inside = false;
 				P.leftAt = performance.now() - 1500;
 			}
-			release(e);
-		};
+			};
 		const onLeaveDoc = () => {
 			if (P.inside) {
 				P.inside = false;
@@ -256,53 +247,7 @@
 			}
 		};
 
-		// ------------------------------------------------------------ throwing yarn (real mouse only)
-		// Press to pick up a ball of yarn, flick, let go: it flies across the whole screen and the cat
-		// plays with it for a while, ignoring the laser, then loses interest.
-		const PLAY_MS = 10000;
-		type Yarn = {
-			x: number; y: number; vx: number; vy: number; frame: number; dist: number; cool: number;
-			el: HTMLElement; trail: { x: number; y: number }[]; held: boolean; dying: boolean;
-			thrownAt: number; dieAt?: number;
-		};
-		let yarn: Yarn | null = null;
-		let hold: { samples: { t: number; x: number; y: number }[] } | null = null;
-		const onDown = (e: PointerEvent) => {
-			if (!inFooter(e.clientX, e.clientY)) return;
-			const t = e.target as HTMLElement;
-			if (t.closest('a,button,.noise,.badge,.neko')) return;
-			const r = stage.getBoundingClientRect();
-			ripples.push({ x: e.clientX - r.left, y: e.clientY - r.top, r: 0 });
-			if (!fine || reduce || !cat.on) return;
-			yarn?.el.remove();
-			const el = document.createElement('div');
-			el.className = 'yarn';
-			el.innerHTML = yarnFrames[0];
-			document.body.appendChild(el);
-			yarn = { x: e.clientX, y: e.clientY, vx: 0, vy: 0, frame: 0, dist: 0, cool: 0, el, trail: [], held: true, dying: false, thrownAt: 0 };
-			hold = { samples: [{ t: performance.now(), x: e.clientX, y: e.clientY }] };
-		};
-		const onHoldMove = (e: PointerEvent) => {
-			if (!hold || !yarn) return;
-			yarn.x = e.clientX;
-			yarn.y = e.clientY;
-			const t = performance.now();
-			hold.samples.push({ t, x: e.clientX, y: e.clientY });
-			while (hold.samples.length > 2 && t - hold.samples[0].t > 110) hold.samples.shift();
-		};
-		function release(e: PointerEvent) {
-			if (!hold || !yarn) return;
-			const t = performance.now(), a = hold.samples[0];
-			const dtm = Math.max(16, t - a.t);
-			let vx = ((e.clientX - a.x) / dtm) * 16.67, vy = ((e.clientY - a.y) / dtm) * 16.67;
-			const sp = Math.hypot(vx, vy), cap = 38;
-			if (sp > cap) { vx *= cap / sp; vy *= cap / sp; }
-			if (sp < 4) { vx = (Math.random() - 0.5) * 8; vy = (Math.random() - 0.5) * 4; } // a plop: still gets played with
-			Object.assign(yarn, { vx, vy, held: false, thrownAt: t, cool: 20 });
-			hold = null;
-		}
 
-		// ------------------------------------------------------------ the loop
 		const T = { x: 0, y: 0, p: 0 };
 		let last = performance.now();
 		let raf = 0;
@@ -346,7 +291,6 @@
 					light(q.x + Math.cos(a) * q.r, q.y + Math.sin(a) * q.r, 24, amp);
 				}
 			}
-			if (yarn && !yarn.dying) light(yarn.x - r.left, yarn.y - r.top, 30, 0.7); // the yarn glows the letters it rolls over
 
 			ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 			ctx.clearRect(0, 0, cols * pitch, rows * pitch);
@@ -375,66 +319,18 @@
 
 			// ---- the cat (real mouse only)
 			if (!fine || reduce) return;
-			// the laser: the raw pointer, wobbling a little when the hand is still so the cat keeps chasing
+			// the laser rides just below-right of the cursor (never on its tip, so nothing gets covered),
+			// wobbling a little when the hand is still so the cat keeps chasing
 			const still = now - P.last > 450;
-			const lx = P.x + (still ? Math.cos(now / 170) * 20 : 0), ly = P.y + (still ? Math.sin(now / 130) * 12 : 0);
-			const playing = !!yarn && !yarn.dying && !yarn.held && now - yarn.thrownAt < PLAY_MS;
-			laser.classList.toggle('on', P.inside && !playing);
+			const lx = P.x + 16 + (still ? Math.cos(now / 170) * 14 : 0), ly = P.y + 20 + (still ? Math.sin(now / 130) * 9 : 0);
+			laser.classList.toggle('on', P.inside);
 			laser.style.transform = `translate(${lx}px, ${ly}px)`;
 
 			const br = bowl.getBoundingClientRect();
 			const home = { x: br.left + 64, y: Math.min(br.bottom, innerHeight - 2) };
-			if (yarn && !yarn.dying && !yarn.held) cat.goal = { x: yarn.x, y: yarn.y + 10 };
-			else if (P.inside) cat.goal = { x: Math.min(Math.max(lx, 24), innerWidth - 24), y: Math.min(Math.max(ly, fr.top + 30), r.bottom + 20) };
+			if (P.inside) cat.goal = { x: Math.min(Math.max(lx, 24), innerWidth - 24), y: Math.min(Math.max(ly, fr.top + 30), r.bottom + 20) };
 			else cat.goal = home;
 			if (cat.on) bowl.classList.toggle('nom', Math.hypot(cat.x - (br.left + br.width / 2), cat.y + 2 - br.bottom) < 60);
-
-			fxc.setTransform(dpr, 0, 0, dpr, 0, 0);
-			fxc.clearRect(0, 0, innerWidth, innerHeight);
-			if (!yarn) return;
-			const y = yarn;
-			if (!y.held) {
-				y.x += y.vx * dt;
-				y.y += y.vy * dt;
-				const fric = Math.pow(0.982, dt);
-				y.vx *= fric;
-				y.vy *= fric;
-				const m = 16;
-				if (y.x < m || y.x > innerWidth - m) { y.x = Math.min(innerWidth - m, Math.max(m, y.x)); y.vx *= -0.78; }
-				if (y.y < m || y.y > innerHeight - m) { y.y = Math.min(innerHeight - m, Math.max(m, y.y)); y.vy *= -0.78; }
-				y.cool -= dt;
-				if (cat.on && !y.dying && Math.hypot(cat.x - y.x, cat.y - y.y) < 32 && Math.hypot(y.vx, y.vy) < 3 && y.cool <= 0) {
-					// a bat: mostly sideways, a little up, never straight back at the cat
-					const dir = y.x >= cat.x ? 1 : -1;
-					const a = (Math.random() - 0.5) * 1.5 - 0.15;
-					const mag = 11 + Math.random() * 7;
-					y.vx = Math.cos(a) * mag * dir;
-					y.vy = Math.sin(a) * mag * 0.8;
-					y.cool = 22;
-				}
-				if (!y.dying && now - y.thrownAt > PLAY_MS) {
-					y.dying = true;
-					y.el.classList.add('gone');
-					setTimeout(() => {
-						y.el.remove();
-						if (yarn === y) yarn = null;
-					}, 1000);
-				}
-			}
-			const l = y.trail[y.trail.length - 1];
-			if (!l || Math.hypot(y.x - l.x, y.y - l.y) > 7) {
-				if (l) y.dist += Math.hypot(y.x - l.x, y.y - l.y);
-				y.trail.push({ x: y.x, y: y.y });
-				if (y.trail.length > 60) y.trail.shift();
-			}
-			const f = Math.floor(y.dist / 6) % 4;
-			if (f !== y.frame) { y.frame = f; y.el.innerHTML = yarnFrames[f]; }
-			y.el.style.transform = `translate(${Math.round(y.x)}px, ${Math.round(y.y)}px)`;
-			// the thread it leaves behind: square pixels, not a smooth line
-			fxc.globalAlpha = y.dying ? Math.max(0, 1 - (now - (y.dieAt ??= now)) / 900) : 1;
-			fxc.fillStyle = RED;
-			for (const p of y.trail) fxc.fillRect(Math.round(p.x) - 1, Math.round(p.y) - 1, 2, 2);
-			fxc.globalAlpha = 1;
 		}
 
 		// only run while the footer is on screen
@@ -447,7 +343,6 @@
 					raf = 0;
 					cat.goal = null; // the cat goes back to chasing the cursor
 					laser.classList.remove('on');
-					if (yarn) { yarn.el.remove(); yarn = null; hold = null; fxc.clearRect(0, 0, innerWidth, innerHeight); }
 				}
 			},
 			{ rootMargin: '120px' }
@@ -461,7 +356,6 @@
 		const unsubTheme = theme.subscribe(() => requestAnimationFrame(() => ready && palette()));
 
 		addEventListener('pointermove', onMove, { passive: true });
-		addEventListener('pointermove', onHoldMove, { passive: true });
 		addEventListener('pointerdown', onDown);
 		addEventListener('pointerup', onUp);
 		addEventListener('pointercancel', onUp);
@@ -478,14 +372,12 @@
 			unsubTheme();
 			clearTimeout(rz);
 			removeEventListener('pointermove', onMove);
-			removeEventListener('pointermove', onHoldMove);
 			removeEventListener('pointerdown', onDown);
 			removeEventListener('pointerup', onUp);
 			removeEventListener('pointercancel', onUp);
 			document.documentElement.removeEventListener('pointerleave', onLeaveDoc);
 			removeEventListener('resize', onResize);
 			cat.goal = null;
-			yarn?.el.remove();
 		};
 	});
 </script>
@@ -494,8 +386,7 @@
 	<div class="container wrap">
 		<div class="foot-top">
 			<div class="lead">
-				<p class="type">Btw my typing speed is 110<br />Do you want to challenge me :&gt;</p>
-				<p class="lede">Hiring, building something hard, or just curious about the work? My inbox is open.</p>
+				<p class="type">Hiring, building something hard, or just curious about the work? My inbox is open.</p>
 				<a class="cta mono" href="mailto:{site.email}">
 					<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
 						<path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" />
@@ -550,7 +441,6 @@
 </footer>
 
 <div class="laser" bind:this={laser} aria-hidden="true"></div>
-<canvas class="fx" bind:this={fx} aria-hidden="true"></canvas>
 
 <style>
 	.site-footer {
@@ -558,15 +448,6 @@
 		border-top: 1px solid var(--line);
 		overflow: hidden;
 		touch-action: pan-y;
-	}
-	@media (hover: hover) and (pointer: fine) {
-		.site-footer {
-			cursor: none; /* the laser dot is the cursor */
-		}
-		.site-footer :global(a),
-		.site-footer button {
-			cursor: pointer;
-		}
 	}
 	.wrap {
 		position: relative;
@@ -612,17 +493,11 @@
 		color: var(--text);
 	}
 	.lead .type {
-		margin: 0 0 1.1rem;
+		margin: 0 0 1.25rem;
+		max-width: 26rem;
 		font-size: 1rem;
 		line-height: 1.5;
 		color: var(--text);
-	}
-	.lead .lede {
-		margin: 0 0 1.1rem;
-		max-width: 20rem;
-		font-size: 0.78rem;
-		line-height: 1.7;
-		color: var(--text-muted);
 	}
 	.lead .cta {
 		display: inline-flex;
@@ -757,14 +632,14 @@
 		}
 	}
 
-	/* the laser, and everything the cat plays with */
+	/* the laser dot the cat chases; the real cursor stays visible on top of it */
 	.laser {
 		position: fixed;
 		left: 0;
 		top: 0;
-		width: 10px;
-		height: 10px;
-		margin: -5px 0 0 -5px;
+		width: 8px;
+		height: 8px;
+		margin: -4px 0 0 -4px;
 		border-radius: 50%;
 		background: #ff4d4d;
 		box-shadow: 0 0 6px 2px rgba(255, 70, 70, 0.75), 0 0 22px 6px rgba(255, 70, 70, 0.35);
@@ -776,31 +651,5 @@
 	.laser:global(.on) {
 		opacity: 1;
 	}
-	.fx {
-		position: fixed;
-		inset: 0;
-		width: 100vw;
-		height: 100vh;
-		pointer-events: none;
-		z-index: 60;
-	}
-	:global(.yarn) {
-		position: fixed;
-		left: 0;
-		top: 0;
-		width: 26px;
-		height: 26px;
-		margin: -13px 0 0 -13px;
-		pointer-events: none;
-		z-index: 65;
-		transition: opacity 0.9s steps(6);
-		image-rendering: pixelated;
-	}
-	:global(.yarn svg) {
-		display: block;
-		shape-rendering: crispEdges;
-	}
-	:global(.yarn.gone) {
-		opacity: 0;
-	}
+
 </style>

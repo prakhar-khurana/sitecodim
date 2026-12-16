@@ -172,6 +172,9 @@
 				and a few underground hip-hop gigs, because indie rap is a big part of what I listen to. Debating has been a
 				quiet constant too, through school and college, and it taught me to listen closely before I answer.
 			</p>
+			<p class="dare font-text">
+				Btw my typing speed is 110<br /><a href="#type">Do you want to challenge me :&gt;</a>
+			</p>
 		</div>
 
 		<ul class="mosaic" class:narrow class:spot={selected !== null} bind:this={mosaic} aria-label="Photos: hosting, teaching and on stage" onkeydown={(e) => e.key === 'Escape' && (selected = null)}>
@@ -214,6 +217,22 @@
 		line-height: 1.65;
 		color: var(--text);
 		margin-bottom: 1.4rem;
+	}
+	.text .dare {
+		margin: 1.6rem 0 0;
+		font-size: var(--fs-lead);
+		line-height: 1.6;
+		color: var(--text);
+	}
+	.dare a {
+		color: inherit;
+		text-decoration: underline dashed rgba(var(--green-rgb), 0.6);
+		text-underline-offset: 0.3em;
+		transition: color 0.15s;
+	}
+	.dare a:hover,
+	.dare a:focus-visible {
+		color: var(--green);
 	}
 	.hl {
 		color: var(--text);

@@ -6,5 +6,7 @@ export const cat = {
 	/** where the cat is (viewport px, centre of its body); `on` once it exists */
 	x: 0,
 	y: 0,
-	on: false
+	on: false,
+	/** true while the typing test runs: that section has its own cat, so this one fades out */
+	hide: false
 };

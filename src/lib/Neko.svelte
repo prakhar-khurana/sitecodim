@@ -101,6 +101,13 @@
 				cat.on = true;
 				cat.x = neko.logicX + 16;
 				cat.y = neko.logicY + 28;
+				// the typing test has its own cat on stage; this one steps out while you race
+				const st = neko.element.style;
+				if ((st.opacity === '0') !== cat.hide) {
+					st.transition = 'opacity 0.3s';
+					st.opacity = cat.hide ? '0' : '';
+					st.pointerEvents = cat.hide ? 'none' : '';
+				}
 				posRaf = requestAnimationFrame(track);
 			};
 			track();

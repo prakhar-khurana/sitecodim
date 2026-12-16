@@ -9,6 +9,7 @@
 	import Projects from '$lib/Projects.svelte';
 	import Me from '$lib/Me.svelte';
 	import SkillsContact from '$lib/SkillsContact.svelte';
+	import TypeTest from '$lib/TypeTest.svelte';
 	import { site } from '$lib/site';
 	import { theme, setTheme } from '$lib/theme';
 
@@ -17,6 +18,7 @@
 		{ href: '#projects', label: 'projects' },
 		{ href: '#me', label: 'me.' },
 		{ href: '#skills', label: 'skills' },
+		{ href: '#type', label: 'race' },
 		{ href: '#contact', label: 'contact' }
 	];
 
@@ -27,7 +29,8 @@
 		{ id: 'projects', no: 'A2', label: 'projects' },
 		{ id: 'me', no: 'A3', label: 'me.' },
 		{ id: 'skills', no: 'B1', label: 'skills' },
-		{ id: 'contact', no: 'B2', label: 'contact' }
+		{ id: 'type', no: 'B2', label: 'race me' },
+		{ id: 'contact', no: 'B3', label: 'contact' }
 	];
 	let menuOpen = $state(false);
 	let played = $state<number[]>(tracks.map(() => 0));
@@ -235,6 +238,8 @@
 	<Me />
 	<hr class="divider" />
 	<SkillsContact />
+	<hr class="divider" />
+	<TypeTest />
 </main>
 
 <Neko />
