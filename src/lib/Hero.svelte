@@ -12,13 +12,24 @@
 
 		<h1 id="hero-title">Prakhar<br />Khurana</h1>
 
-		<p class="role font-text"><RotatingWord words={['Hacking','Running', 'Climbing', 'Building', 'Sleeping', 'Listening to music']} /></p>
+		<p class="title-line font-text">Software Engineer at Impact Analytics</p>
+		<p class="pedigree mono">AI, Systems, Security · prev. Indian Army, Siemens</p>
+
+		<p class="role font-text"><span class="now mono">off the keyboard:</span> <RotatingWord words={['Hacking','Running', 'Climbing', 'Building', 'Sleeping', 'Listening to music']} /></p>
 
 		<p class="intro font-text">
 			I like puzzles. Breaking things is a puzzle. Making things is a puzzle. I love <span class="sec">breaking</span> software. I love <span class="swe">making</span> software.
 		</p>
 
 		<ul class="socials" aria-label="Profiles and contact">
+			<li>
+				<a class="link-muted" href={site.resume} target="_blank" rel="noopener noreferrer">
+					<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+						<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="14" y2="17"/>
+					</svg>
+					Resume<span class="sr-only"> (PDF, opens in a new tab)</span>
+				</a>
+			</li>
 			<li>
 				<a class="link-muted" href={site.github} target="_blank" rel="noopener noreferrer">
 					<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
@@ -98,6 +109,20 @@
 		margin: 0 0 1.5rem;
 		color: var(--text);
 	}
+	.title-line {
+		font-size: 1.05rem;
+		color: var(--text);
+		margin: 0 0 0.4rem;
+	}
+	.pedigree {
+		font-size: var(--fs-label);
+		color: var(--text-faint);
+		margin: 0 0 1.25rem;
+	}
+	.now {
+		font-size: var(--fs-label);
+		color: var(--text-faint);
+	}
 	.role {
 		font-size: 1.1rem;
 		color: var(--text-muted);
@@ -114,7 +139,7 @@
 	.socials {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.75rem 1.5rem;
+		gap: 0 1.5rem;
 		align-items: center;
 		list-style: none;
 		margin: 0;
@@ -125,7 +150,11 @@
 		align-items: center;
 		gap: 0.4rem;
 		font-size: 0.85rem;
-		padding: 0.25rem 0;
+		padding: 0.7rem 0.1rem;
+	}
+	@media (max-width: 480px) {
+		.socials { gap: 0 0.9rem; }
+		.socials a { gap: 0.3rem; font-size: 0.8rem; }
 	}
 	.photo {
 		flex-shrink: 0;
@@ -154,7 +183,7 @@
 			align-items: stretch;
 			gap: 2.5rem;
 			min-height: auto;
-			padding-top: 6.5rem;
+			padding-top: 5.5rem;
 			padding-bottom: 4rem;
 		}
 		.photo {

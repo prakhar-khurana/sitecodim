@@ -73,10 +73,23 @@
 		[[0, 0, 1, 1], [0, 1, 1, 1], [1, 2, 1, 1], [1, 3, 1, 1], [1, 0, 1, 2], [0, 2, 1, 2]]
 	];
 	const SHUFFLE_EVERY = 4200;
+	// Spotlight: the clicked photo takes a big block, the other five tile around it.
+	const SPOT_WIDE: Rect[] = [[0, 0, 2, 2], [2, 0, 1, 1], [2, 1, 1, 1], [0, 2, 1, 1], [1, 2, 1, 1], [2, 2, 1, 1]];
+	const SPOT_NARROW: Rect[] = [[0, 0, 3, 2], [0, 2, 1, 1], [1, 2, 1, 1], [2, 2, 1, 1], [0, 3, 1, 1], [1, 3, 2, 1]];
 	const STAGGER = 110;
 
 	let narrow = $state(false);
 	let step = $state(0);
+	let selected = $state<number | null>(null); // touch: the photo being looked at
+	function inspect(i: number) {
+		selected = selected === i ? null : i;
+	}
+	function rectFor(i: number): Rect {
+		if (selected === null) return layout[i];
+		const slots = narrow ? SPOT_NARROW : SPOT_WIDE;
+		if (i === selected) return slots[0];
+		return slots[1 + (i > selected ? i - 1 : i)];
+	}
 	const layouts = $derived(narrow ? NARROW : WIDE);
 	const layout = $derived(layouts[step % layouts.length]);
 	let mosaic: HTMLElement;
@@ -103,7 +116,8 @@
 		// pause while hovered (so a photo holds still to be looked at), off screen, or in a hidden tab
 		const tickMs = 200;
 		const timer = setInterval(() => {
-			if (!visible || hovered || document.visibilityState !== 'visible') return;
+			if (!visible) selected = null;
+			if (!visible || hovered || selected !== null || document.visibilityState !== 'visible') return;
 			shown += tickMs;
 			if (shown >= SHUFFLE_EVERY) {
 				shown = 0;
@@ -160,14 +174,15 @@
 			</p>
 		</div>
 
-		<ul class="mosaic" class:narrow bind:this={mosaic} aria-label="Photos: hosting, teaching and on stage">
+		<ul class="mosaic" class:narrow class:spot={selected !== null} bind:this={mosaic} aria-label="Photos: hosting, teaching and on stage" onkeydown={(e) => e.key === 'Escape' && (selected = null)}>
 			{#each photos as p, i}
-				{@const r = layout[i]}
-				<li style="--x: {r[0]}; --y: {r[1]}; --w: {r[2]}; --h: {r[3]}; --d: {i * 110}ms; --s: {i * STAGGER}ms">
-					<figure class="ph" use:develop>
+				{@const r = rectFor(i)}
+				<li class:top={selected === i} style="--x: {r[0]}; --y: {r[1]}; --w: {r[2]}; --h: {r[3]}; --d: {i * 110}ms; --s: {i * STAGGER}ms">
+					<figure class="ph" class:active={selected === i} use:develop>
 						<img src={p.src} alt={p.alt} width={p.w} height={p.h} loading="lazy" decoding="async" style="object-position: {p.pos}" />
 						<span class="marks" aria-hidden="true"></span>
 						<figcaption class="mono"><span aria-hidden="true">›</span> {p.cap}</figcaption>
+						<button class="hit" aria-pressed={selected === i} aria-label="{selected === i ? 'Close spotlight on' : 'Spotlight'} photo: {p.cap}" onclick={() => inspect(i)}></button>
 					</figure>
 				</li>
 			{/each}
@@ -234,6 +249,35 @@
 		transition-timing-function: cubic-bezier(0.7, 0, 0.2, 1);
 		transition-delay: var(--s);
 	}
+	.mosaic.narrow.spot {
+		--cols: 3;
+	}
+	.mosaic li.top {
+		z-index: 2;
+	}
+	.hit {
+		position: absolute;
+		inset: 0;
+		z-index: 3;
+		padding: 0;
+		border: 0;
+		background: none;
+		cursor: zoom-in;
+	}
+	.ph.active .hit {
+		cursor: zoom-out;
+	}
+	.ph.active {
+		border-color: var(--hl-stroke);
+		box-shadow: var(--hl-glow);
+	}
+	.ph.active figcaption {
+		opacity: 1;
+		transform: none;
+	}
+	.mosaic.spot .ph:not(.active) img {
+		opacity: 0.5;
+	}
 	.ph {
 		position: relative;
 		width: 100%;
@@ -250,11 +294,17 @@
 		object-fit: cover;
 		/* at rest: quiet and monochrome, so the photos sit inside the site's palette */
 		filter: grayscale(0.85) contrast(1.05) brightness(0.92);
-		transition: filter 0.6s ease, transform 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
+		transition: filter 0.6s ease, opacity 0.5s ease, transform 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
 	}
-	.ph:hover img {
+	.ph.active img {
 		filter: none;
 		transform: scale(1.035);
+	}
+	@media (hover: hover) {
+		.ph:hover img {
+			filter: none;
+			transform: scale(1.035);
+		}
 	}
 
 	/* viewfinder corners: close in on hover */
@@ -276,9 +326,15 @@
 		background-repeat: no-repeat;
 		transition: inset 0.4s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.3s ease;
 	}
-	.ph:hover .marks {
+	.ph.active .marks {
 		inset: 8px;
 		opacity: 1;
+	}
+	@media (hover: hover) {
+		.ph:hover .marks {
+			inset: 8px;
+			opacity: 1;
+		}
 	}
 
 	figcaption {
@@ -289,9 +345,9 @@
 		padding: 0.2rem 0.45rem;
 		font-size: var(--fs-tag);
 		color: var(--text);
-		background: rgba(var(--bg-rgb), 0.8);
-		backdrop-filter: blur(4px);
-		-webkit-backdrop-filter: blur(4px);
+		background: rgba(var(--bg-rgb), 0.9);
+		overflow: hidden;
+		text-overflow: ellipsis;
 		white-space: nowrap;
 		opacity: 0;
 		transform: translateY(6px);
@@ -300,9 +356,11 @@
 	figcaption span {
 		color: var(--hl-text);
 	}
-	.ph:hover figcaption {
-		opacity: 1;
-		transform: none;
+	@media (hover: hover) {
+		.ph:hover figcaption {
+			opacity: 1;
+			transform: none;
+		}
 	}
 	/* touch screens have no hover: keep the captions up */
 	@media (hover: none) {

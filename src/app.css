@@ -26,7 +26,7 @@
   --grey: #2D3A3A;
   --ghost: #3E4A4A; /* barely-there marks: separators, idle text */
   --ghost-2: #1D2929;
-  --node-dim: #4C5857; /* flowchart: nodes not yet reached */
+  --node-dim: #738180; /* flowchart: nodes not yet reached */
   --node-mid: #616B6A;
   --green: #2BA84A; /* the accent */
   --green-rgb: 43, 168, 74;
@@ -83,7 +83,7 @@
   --grey: #B3BFB8; /* Ash Grey */
   --ghost: #7E8D85; /* Grey Olive */
   --ghost-2: #D3DDD8;
-  --node-dim: #7E8D85;
+  --node-dim: #62706A;
   --node-mid: #6A7971;
   --green: #2A6E4E; /* deep celadon, 5.6:1 */
   --green-rgb: 42, 110, 78;
@@ -106,6 +106,7 @@
 }
 
 html {
+  scrollbar-gutter: stable;
   scroll-behavior: smooth;
   scroll-padding-top: 4.5rem;
   background-color: var(--bg);
@@ -160,7 +161,7 @@ h3 {
 }
 /* light mode: headings and card titles in green (the small // section markers keep their own colour) */
 :root[data-theme='light'] :is(h1, h2:not(.section-marker), h3) {
-  color: #248232;
+  color: var(--green); /* #2A6E4E: 5.6:1 on mint; the old #248232 failed AA */
 }
 .font-text {
   font-family: var(--font-text);
@@ -205,9 +206,13 @@ h3 {
   text-decoration: none;
   transition: color 0.2s ease;
 }
-.link-muted:hover,
 .link-muted:focus-visible {
   color: var(--text);
+}
+@media (hover: hover) {
+  .link-muted:hover {
+    color: var(--text);
+  }
 }
 
 .tag {
@@ -300,4 +305,11 @@ html.js .type-in.typed {
 }
 @keyframes caret-blink {
   to { visibility: hidden; }
+}
+
+/* set by setTheme() for ~300ms so the whole page cross-fades colours together */
+:root.theme-fade *,
+:root.theme-fade *::before,
+:root.theme-fade *::after {
+	transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease, fill 0.25s ease, stroke 0.25s ease !important;
 }

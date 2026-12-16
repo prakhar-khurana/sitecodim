@@ -31,6 +31,8 @@
 		if (!t) return;
 		if (t.art) {
 			art = t.art;
+			// warm the preview now: iOS rejects play() if a network fetch eats the tap's gesture
+			lookupPreview(t).catch(() => {});
 			return;
 		}
 		art = null;
@@ -71,8 +73,12 @@
 		hideTimer = setTimeout(() => (revealed = false), 12_000);
 	}
 
+	let startX = 0;
+	let startY = 0;
 	function onPointerDown(e: PointerEvent) {
 		if (e.button !== 0) return;
+		startX = e.clientX;
+		startY = e.clientY;
 		dragging = true;
 		travelled = 0;
 		reverse = 0;
@@ -89,10 +95,15 @@
 		travelled += Math.abs(d);
 		turn(d);
 	}
-	function onPointerUp() {
+	function onPointerUp(e: PointerEvent) {
 		if (!dragging) return;
 		dragging = false;
-		if (travelled < 0.15) togglePreview(); // barely moved: treat as a click
+		// a tap: barely turned AND barely moved across the screen
+		if (travelled < 0.15 && Math.hypot(e.clientX - startX, e.clientY - startY) < 8) togglePreview();
+	}
+	// an OS-cancelled touch (scroll takeover, notification) is never a tap
+	function onPointerCancel() {
+		dragging = false;
 	}
 	function onKeyDown(e: KeyboardEvent) {
 		if (e.key === 'Enter' || e.key === ' ') {
@@ -123,7 +134,7 @@
 			onpointerdown={onPointerDown}
 			onpointermove={onPointerMove}
 			onpointerup={onPointerUp}
-			onpointercancel={onPointerUp}
+			onpointercancel={onPointerCancel}
 			onkeydown={onKeyDown}
 		>
 			<div class="disc" style:rotate="{angle}deg">
@@ -254,6 +265,12 @@
 	.record:active {
 		cursor: grabbing;
 	}
+	/* touch: a vertical swipe over the record still scrolls the page */
+	@media (pointer: coarse) {
+		.record {
+			touch-action: pan-y;
+		}
+	}
 	.is-entered .record { /* lower specificity: playing / revealed states win */
 		transform: translateX(56px); /* half out of the sleeve */
 		transition-duration: 1.1s;
@@ -348,6 +365,7 @@
 		margin: 0 0 0.4rem;
 	}
 	.dot {
+		flex-shrink: 0;
 		width: 6px;
 		height: 6px;
 		border-radius: 50%;
@@ -400,6 +418,30 @@
 	}
 	.small {
 		font-size: 0.7rem;
+		white-space: nowrap;
+	}
+	.pv {
+		white-space: nowrap;
+	}
+	@media (hover: none) {
+		.pv:hover:not(:disabled) {
+			background: rgba(var(--tint-rgb), 0.05);
+			border-color: var(--line);
+		}
+	}
+	/* phones: stack the sleeve above its text so the revealed record never squeezes it */
+	@media (max-width: 480px) {
+		.vinyl {
+			flex-direction: column;
+			align-items: flex-start;
+			gap: 1rem;
+		}
+		.meta {
+			max-width: 100%;
+		}
+		.pv {
+			padding: 0.6rem 0.9rem;
+		}
 	}
 	.err {
 		font-size: 0.65rem;

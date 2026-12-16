@@ -94,6 +94,10 @@
 	// The boulder starts at the first internship and tops out at the current role.
 	const route = [...experiences].reverse();
 	const n = route.length;
+	// reverse-chronological role buttons for phones: the latest role first, one tap to any role
+	// short names so all five fit one row at 390px; the wall and cards keep the full ones
+	const short: Record<string, string> = { 'Impact Analytics': 'Impact', 'Indian Army': 'Army' };
+	const switcher = experiences.map((e, k) => ({ label: short[e.label] ?? e.label, full: e.label, i: n - 1 - k }));
 
 	let track: HTMLElement;
 	let stage: HTMLElement;
@@ -101,6 +105,14 @@
 	let active = $state(0); // set by the wall when a hand closes on a role's hold
 	let expanded = $state<number | null>(null); // a role's full details, opened by a tap
 	let cards: HTMLElement;
+	let switcherEl: HTMLElement;
+	// if the row ever overflows (very narrow phones), keep the active pill in view
+	$effect(() => {
+		void active;
+		const on = switcherEl?.querySelector<HTMLElement>('.pill.on');
+		if (!on || switcherEl.scrollWidth <= switcherEl.clientWidth) return;
+		switcherEl.scrollTo({ left: on.offsetLeft - (switcherEl.clientWidth - on.offsetWidth) / 2, behavior: 'smooth' });
+	});
 	// a new role, or opening/closing one, starts the card panel back at its top
 	$effect(() => {
 		void active;
@@ -108,12 +120,14 @@
 		cards?.scrollTo({ top: 0 });
 	});
 	let openOnArrival: number | null = null;
+	let jumping = $state(false);
 
 	function reach(i: number) {
 		active = i;
 		if (openOnArrival === i) {
 			expanded = i;
 			openOnArrival = null;
+			jumping = false;
 		} else if (expanded !== i) expanded = null;
 	}
 
@@ -124,9 +138,8 @@
 		const scrollable = track.offsetHeight - stage.offsetHeight;
 		const p = Math.max(0, Math.min(1, (parseFloat(getComputedStyle(stage).top) - track.getBoundingClientRect().top) / scrollable));
 		const raw = p * (n - 1 + TAIL);
-		const i = Math.min(n - 1, Math.floor(raw));
-		const f = raw - i;
-		progress = i >= n - 1 ? n - 1 : i + Math.max(0, Math.min(1, (f - 0.3) / 0.6));
+		// the climber rounds to the nearest role, so it never parks between two holds
+		progress = Math.min(n - 1, raw);
 	}
 
 	// tapping a role's hold, label or card: the current role opens or closes its details;
@@ -137,6 +150,8 @@
 			return;
 		}
 		openOnArrival = i;
+		jumping = true;
+		setTimeout(() => (jumping = false), 5000);
 		climbTo(i);
 	}
 
@@ -196,22 +211,32 @@
 	</ol>
 
 	<div class="track" bind:this={track} style="--n: {n}">
-		<div class="stage" bind:this={stage} aria-hidden="true">
-			<div class="wallbox">
-				<ClimbWall count={n} labels={route.map((r) => r.label)} {progress} onreach={reach} onpick={pick} />
+		<div class="stage" bind:this={stage}>
+			<div class="switcher" role="group" aria-label="Jump to a role" bind:this={switcherEl}>
+				{#each switcher as s}
+					<button class="pill mono" class:on={s.i === active} aria-pressed={s.i === active} aria-label={s.full} onclick={() => s.i !== active && pick(s.i)}>{s.label}</button>
+				{/each}
+			</div>
+			<div class="wallbox" aria-hidden="true">
+				<ClimbWall count={n} labels={route.map((r) => r.label)} {progress} quick={jumping} onreach={reach} onpick={pick} />
 			</div>
 
 			<div class="cards" class:expanded={expanded === active} bind:this={cards}>
 				{#each route as exp, i}
 					{@const open = expanded === i}
-					<article class="role" class:shown={i === active} class:open>
+					<article class="role" class:shown={i === active} class:open inert={i !== active}>
 						<p class="period mono">{exp.period}</p>
 						<h3>{exp.company}{#if exp.org}<span class="sr">,</span> <span class="org">{exp.org}</span>{/if}</h3>
 						<p class="meta">
 							{exp.role}{#if exp.location}<span class="sr">,</span> <span class="loc">{exp.location}</span>{/if}
 						</p>
 						<p class="highlight">{exp.highlight}</p>
-						<button class="more mono" tabindex="-1" onclick={() => pick(i)}>
+						{#if exp.tags?.length && !open}
+							<ul class="tags peek" aria-hidden="true">
+								{#each exp.tags.slice(0, 4) as tag}<li class="tag">{tag}</li>{/each}
+							</ul>
+						{/if}
+						<button class="more mono" aria-expanded={open} onclick={() => pick(i)}>
 							<span class="plus"></span>{open ? 'less' : 'details'}
 						</button>
 						<div class="details">
@@ -317,9 +342,10 @@
 		pointer-events: auto;
 		transition: opacity 0.3s ease 0.05s;
 	}
-	.role > :not(.details) {
+	.role:not(.shown) > :not(.details) {
 		opacity: 0;
 		transform: translateY(8px);
+		transition: opacity 0.2s ease, transform 0.2s ease;
 	}
 	.role.shown > :not(.details) {
 		animation: rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) var(--d, 0ms) both;
@@ -357,14 +383,52 @@
 		align-items: center;
 		gap: 0.45rem;
 		margin-top: 0.9rem;
+		position: relative;
 		font-size: var(--fs-label);
 		color: var(--text-faint);
 		cursor: pointer;
 		transition: color 0.2s ease;
 	}
-	.more:hover,
 	.role.open .more {
 		color: var(--green);
+	}
+	@media (hover: hover) {
+		.more:hover {
+			color: var(--green);
+		}
+	}
+	/* a big invisible tap area, while the focus ring hugs the text */
+	.more::after {
+		content: '';
+		position: absolute;
+		inset: -0.8rem -0.6rem;
+	}
+	.more:focus-visible {
+		outline: 1px solid var(--text);
+		outline-offset: 4px;
+	}
+	.tags.peek {
+		margin-top: 0.7rem;
+	}
+	.switcher {
+		display: none;
+	}
+	.pill {
+		flex: none;
+		font-size: var(--fs-label);
+		color: var(--text-muted);
+		background: none;
+		border: 1px solid var(--line);
+		border-radius: 999px;
+		padding: 0.5rem 0.8rem;
+		cursor: pointer;
+		white-space: nowrap;
+		transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+	}
+	.pill.on {
+		color: var(--hl-text);
+		border-color: var(--hl-stroke);
+		background: var(--hl-wash);
 	}
 	.plus {
 		position: relative;
@@ -510,6 +574,30 @@
 			display: flex;
 			flex-direction: column;
 		}
+		.track {
+			height: calc(100svh + (var(--n) - 0.4) * 30svh);
+		}
+		.switcher {
+			display: flex;
+			gap: 0.3rem;
+			flex: none;
+			overflow-x: auto;
+			padding: 0.6rem 0.7rem;
+			scrollbar-width: none;
+			-webkit-mask-image: linear-gradient(to right, transparent, #000 0.9rem, #000 calc(100% - 0.9rem), transparent);
+			mask-image: linear-gradient(to right, transparent, #000 0.9rem, #000 calc(100% - 0.9rem), transparent);
+			border-bottom: 1px solid var(--line-soft);
+		}
+		.switcher::-webkit-scrollbar {
+			display: none;
+		}
+		.switcher .pill {
+			flex: 1 1 auto;
+			padding: 0.5rem 0.3rem;
+			font-size: 0.68rem;
+			text-align: center;
+		}
+		/* the wall takes whatever the card leaves, so there is never a blank gap */
 		.wallbox {
 			position: relative;
 			inset: auto;

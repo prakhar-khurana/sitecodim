@@ -12,10 +12,13 @@
 		count,
 		labels,
 		progress,
+		quick = false,
 		onreach,
 		onpick
 	}: {
 		count: number;
+		/** true while jumping straight to a tapped role: no pause at the roles in between */
+		quick?: boolean;
 		/** company name drawn next to each role's hold, bottom first */
 		labels: string[];
 		/** 0 .. count-1 (fractional) from the page's scroll position */
@@ -29,6 +32,10 @@
 	let hover = $state(false);
 
 	let target = 0;
+	let quickFlag = false;
+	$effect(() => {
+		quickFlag = quick;
+	});
 	$effect(() => {
 		target = progress;
 	});
@@ -46,7 +53,7 @@
 			wall: '#0C1818', // matches --surface
 			dots: 'rgba(252, 255, 252, 0.045)',
 			route: ['#2BA84A', '#248232', '#C8CECC', '#4C5857'],
-			label: { on: '#2BA84A', done: '#9FA6A5', next: '#4C5857' }
+			label: { on: '#2BA84A', done: '#9FA6A5', next: '#7B8785' }
 		},
 		// Granite #3C493F · Grey Olive #7E8D85 · Ash Grey #B3BFB8 · Mint Cream #F0F7F4 · Celadon #A2E3C4
 		light: {
@@ -59,7 +66,7 @@
 			wall: '#E6EFEA', // matches --surface
 			dots: 'rgba(60, 73, 63, 0.09)',
 			route: ['#A2E3C4', '#3C493F', '#7E8D85', '#5FB58C'],
-			label: { on: '#2A6E4E', done: '#56645B', next: '#7E8D85' }
+			label: { on: '#2A6E4E', done: '#56645B', next: '#5F6D65' }
 		}
 	};
 	let pal = PALETTES.dark;
@@ -326,7 +333,8 @@
 			const mobile = W < 760;
 			// desktop: the climb fills the left ~52% and the role card sits on the right;
 			// mobile: the wall gets its own box above the role card, and the climb fills all of it
-			focus = mobile ? { x: 0, y: 0, w: W, h: H } : { x: 0, y: 0, w: W * 0.52, h: H };
+			// on phones the climber sits right of centre so left-hand role labels never clip
+			focus = mobile ? { x: W * 0.2, y: 0, w: W * 0.8, h: H } : { x: 0, y: 0, w: W * 0.52, h: H };
 			// the climber stands about 40% of the climbing area's height
 			k = Math.max(0.42, Math.min(1.35, (focus.h * 0.42) / 230, focus.w / 380));
 		}
@@ -553,6 +561,8 @@
 			camY += (goal - camY) * rate;
 		};
 
+		let dwellRole = -1;
+		let dwellUntil = 0;
 		function frame(now: number) {
 			const dt = Math.min(1 / 30, (now - last) / 1000 || 1 / 60);
 			last = now;
@@ -568,12 +578,30 @@
 				// Climb at a human pace: a steady speed, so every limb move gets its own smooth
 				// ease (foot up, a beat, then the hand reaches). The climber only stops with all four
 				// limbs on holds, never mid-reach. Far behind (a fast scroll), it hurries a little.
-				const stop = Math.round(goal);
+				// The climber rests ~1.1s on every role it passes, so a hard scroll never skips one.
+				const S = STEPS_PER_ROLE;
+				const stop = Math.round(target) * S;
 				const d = stop - T;
-				const want = Math.min(1.7, 0.9 + Math.max(0, Math.abs(d) - 1) * 0.3);
+				const nearest = Math.round(T / S);
+				const atRole = Math.abs(T / S - nearest) < 0.001;
+				if (!atRole) dwellRole = -1;
+				else if (d !== 0 && !quickFlag && dwellRole !== nearest) {
+					dwellRole = nearest;
+					dwellUntil = now + 1100;
+				}
+				const holding = atRole && !quickFlag && d !== 0 && now < dwellUntil;
+				const want = Math.min(2.4, 1.2 + Math.max(0, Math.abs(d) - 1) * 0.4);
 				pace += (want - pace) * Math.min(1, dt * 2);
-				const v = Math.sign(d) * pace * dt;
-				T = Math.abs(v) >= Math.abs(d) ? stop : T + v;
+				if (!holding) {
+					const v = Math.sign(d) * pace * dt;
+					if (Math.abs(v) >= Math.abs(d)) T = stop;
+					else {
+						// never step over a role's hold: land on it exactly, so the dwell below runs at every
+						// role on the way (a hard scroll can no longer blitz past one)
+						const next = v > 0 ? (atRole ? nearest + 1 : Math.ceil(T / S)) * S : (atRole ? nearest - 1 : Math.floor(T / S)) * S;
+						T = Math.abs(v) >= Math.abs(next - T) ? next : T + v;
+					}
+				}
 			}
 			const e = limbs(T);
 			step(dt / 2, e);
@@ -616,7 +644,7 @@
 			const mx = ev.clientX - r.left;
 			const my = ev.clientY - r.top;
 			for (const l of labelBoxes)
-				if (mx >= l.x - 6 && mx <= l.x + l.w + 6 && my >= l.y && my <= l.y + l.h) return l.role;
+				if (mx >= l.x - 6 && mx <= l.x + l.w + 6 && my >= l.y - 8 && my <= l.y + l.h + 8) return l.role;
 			for (const h of holds) {
 				if (h.role < 0) continue;
 				const c = toScreen(h.x, h.y);
@@ -632,9 +660,14 @@
 		canvas.addEventListener('click', onClick);
 		canvas.addEventListener('pointermove', onMove);
 
+		let resizeTimer: ReturnType<typeof setTimeout> | undefined;
+		// debounced: while a card animates its height the canvas must not reallocate every frame
 		const ro = new ResizeObserver(() => {
-			layout();
-			draw();
+			clearTimeout(resizeTimer);
+			resizeTimer = setTimeout(() => {
+				layout();
+				draw();
+			}, 80);
 		});
 		ro.observe(wrap);
 		const io = new IntersectionObserver(([en]) => (en.isIntersecting ? start() : stop()));

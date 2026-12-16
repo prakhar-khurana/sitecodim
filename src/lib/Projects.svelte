@@ -3,7 +3,7 @@
 	import { typeIn } from './typein';
 	import { reveal } from './reveal';
 	import Flowchart from './Flowchart.svelte';
-	import { rce, darkweb, pokelang, plc, qubit, stego, type Chart } from './flowcharts';
+	import { router, darkweb, pokelang, plc, qubit, stego, type Chart } from './flowcharts';
 
 	type Project = {
 		name: string;
@@ -16,24 +16,29 @@
 		github: string;
 		chart: Chart;
 		note?: string;
+		/** one line of proof shown on the card */
+		proof: string;
 	};
 
 	const projects: Project[] = [
 		{
-			name: 'RCE-Sentinel',
-			tagline: 'A pre-commit gate that stops RCE bugs before they ship.',
-			description: 'Open-source pre-commit tool that blocks remote code execution vulnerabilities in stages, cheapest check first, so most commits clear quickly and only the unclear ones reach the model. Ships with a 181-item evaluation harness across 23 languages.',
+			name: 'Smart Switch Router',
+			tagline: 'Picks the cheapest LLM that will get the job right, by expected cost and not just token price.',
+			description: 'A local proxy for OpenAI-compatible clients and Claude Code that routes each prompt across free local and paid cloud models. It scores price, how long someone waits and the cost of redoing a bad answer, using rates measured from your own calls. On a 172-prompt benchmark it picked the best model 90% of the time. It also powers RCE-Sentinel, a pre-commit gate that blocks remote code execution bugs.',
 			steps: [
-				{ k: 'git commit', d: 'Runs as a pre-commit hook, so it sees a change before it reaches the repo.' },
-				{ k: 'deps scan', d: 'Checks the dependencies the change touches against known security advisories.' },
-				{ k: 'AST / taint', d: 'Parses the code and follows untrusted input, like a request body, to see whether it reaches a dangerous sink such as eval or a shell call.' },
-				{ k: 'rule hit?', d: 'Lint and regex rules catch the well-known patterns cheaply. A match blocks the commit right away.' },
-				{ k: 'LLM judge', d: 'Anything that is not an obvious match goes to an LLM that scores how exploitable it is. A high score blocks, a low one lets the commit through.' }
+				{ k: 'prompt', d: 'Comes in from an OpenAI-compatible client, Claude Code, the CLI, or the RCE-Sentinel git hook.' },
+				{ k: 'cached?', d: 'An exact repeat is answered from a signed local cache with zero model calls, whichever model first gave the answer.' },
+				{ k: 'tag + filter', d: 'Rules tag the task and its difficulty, then drop any model that is too slow, out of quota, over the monthly allowance, too small for the prompt, or not allowed to see the code.' },
+				{ k: 'cost score', d: 'What is left is scored: price, plus the cost of waiting, plus the chance of a bad answer times the cost of redoing it. Free local models go first when nobody is waiting.' },
+				{ k: 'route call', d: 'Calls the chosen model without breaking its warm prompt cache, and adds a terse-reply skill that cuts output tokens by about half.' },
+				{ k: 'answer ok?', d: 'Checks the reply (valid format, quotes real lines, confidence, a second opinion from another model family) and logs the outcome to learn each model\'s real pass rate.' },
+				{ k: 'pack + ↑tier', d: 'If it falls short, a signed, model-neutral context pack carries the goal and the user\'s rules up to the next tier.' },
+				{ k: 'reply', d: 'The verified answer goes back, with tokens, cache hits and dollars recorded.' }
 			],
-			stack: ['Python', 'AST', 'taint analysis', 'LLMs'],
+			stack: ['Python', 'SQLite', 'Ollama', 'Claude Code'],
 			github: 'https://github.com/prakhar-khurana/smart-switch-router',
-			chart: rce,
-			note: 'in development'
+			proof: '90% best-model picks on a 172-prompt benchmark',
+			chart: router
 		},
 		{
 			name: 'PLC Secure Checker',
@@ -50,6 +55,7 @@
 			],
 			stack: ['Rust', 'pest', 'WebAssembly', 'React'],
 			github: 'https://github.com/prakhar-khurana/iwillkms',
+			proof: '17 of the Top 20 secure PLC practices checked',
 			chart: plc
 		},
 		{
@@ -67,6 +73,7 @@
 			],
 			stack: ['Python', 'FastAPI', 'Tor / SOCKS5', 'Ollama'],
 			github: 'https://github.com/prakhar-khurana/goodgame',
+			proof: 'about 5 analysis reports a minute, all local',
 			chart: darkweb
 		},
 		{
@@ -83,6 +90,7 @@
 			],
 			stack: ['Python', 'binwalk', 'stegoveritas', 'zlib'],
 			github: 'https://github.com/prakhar-khurana/stegopego',
+			proof: 'binwalk and stegoveritas in one command',
 			chart: stego
 		},
 		{
@@ -99,6 +107,7 @@
 			],
 			stack: ['TypeScript'],
 			github: 'https://github.com/prakhar-khurana/pokelang',
+			proof: 'lexer, parser and evaluator, 10+ constructs',
 			chart: pokelang
 		},
 		{
@@ -116,6 +125,7 @@
 			],
 			stack: ['Python', 'Qiskit', 'Tkinter', 'NumPy'],
 			github: 'https://github.com/prakhar-khurana/qbitvisualiser',
+			proof: '11 gates animated on the Bloch sphere',
 			chart: qubit
 		}
 	];
@@ -130,6 +140,7 @@
 	let progress = $state(0); // 0..1, how far the track is scrolled
 	let atStart = $state(true);
 	let atEnd = $state(false);
+	let seen = $state(0); // furthest project brought into view or opened: drives the loading bar
 
 	function measure() {
 		if (!track) return;
@@ -141,12 +152,16 @@
 		progress = max > 0 ? track.scrollLeft / max : 1;
 		atStart = track.scrollLeft < 4;
 		atEnd = track.scrollLeft > max - 4;
+		seen = Math.max(seen, Math.min(projects.length, first + perView));
 	}
 
 	function go(dir: 1 | -1) {
 		const card = track.firstElementChild as HTMLElement | null;
 		if (!card) return;
-		track.scrollBy({ left: dir * card.getBoundingClientRect().width, behavior: reduced() ? 'auto' : 'smooth' });
+		// cards share a 1px border, so the snap pitch is one pixel less than a card's width
+		const pitch = card.getBoundingClientRect().width - 1;
+		const idx = Math.max(0, Math.min(projects.length - 1, first + dir));
+		track.scrollTo({ left: idx * pitch, behavior: reduced() ? 'auto' : 'smooth' });
 	}
 
 	onMount(() => {
@@ -162,6 +177,7 @@
 	let openIdx = $state<number | null>(null);
 	let closing = false;
 	const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+	const phone = () => window.matchMedia('(max-width: 640px)').matches;
 	const EASE = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
 	const CLOSE_MS = 240; // keep in step with the backdrop's fade-out in the CSS
 	const cardEl = (i: number) => track.children[i] as HTMLElement | undefined;
@@ -175,21 +191,39 @@
 
 	async function open(i: number) {
 		openIdx = i;
+		seen = Math.max(seen, i + 1);
+		// bring a half-visible card fully into view first, so the sheet never grows from off-screen
+		const target = cardEl(i);
+		if (target) track.scrollTo({ left: target.offsetLeft - track.offsetLeft - 1, behavior: 'auto' });
+		await tick(); // the panel and its title must exist before the dialog announces itself
 		document.documentElement.classList.add('sheet-open');
 		dialog.showModal();
-		await tick();
 		const el = cardEl(i);
-		if (reduced() || !panel || !el) return;
+		if (reduced() || !panel) return;
+		if (phone()) {
+			// phones: a plain bottom sheet slides up, with no stretching of the card
+			panel.animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: 320, easing: EASE });
+			return;
+		}
+		if (!el) return;
 		// the card pops out: the panel grows from the card's exact box
 		panel.animate([{ transform: over(el), opacity: 0.5 }, { transform: 'none', opacity: 1 }], { duration: 460, easing: EASE });
-		panel.querySelector('.sheet-body')?.animate([{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity: 1 }], { duration: 520, easing: 'ease-out' });
+		for (const part of ['.sheet-body', '.sheet-top'])
+			panel.querySelector(part)?.animate([{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity: 1 }], { duration: 520, easing: 'ease-out' });
 	}
 
 	async function close() {
 		if (closing || openIdx === null) return;
 		closing = true;
 		const el = cardEl(openIdx);
-		if (!reduced() && panel && el) {
+		if (!reduced() && panel && phone()) {
+			dialog.classList.add('closing');
+			await panel.animate([{ transform: 'none' }, { transform: 'translateY(100%)' }], {
+				duration: CLOSE_MS,
+				easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
+				fill: 'forwards'
+			}).finished;
+		} else if (!reduced() && panel && el) {
 			// and folds back into it: one short, eased move where the content, the frame and the
 			// backdrop all finish together. The frame is fully transparent before it reaches the
 			// card, so nothing lingers over it, and the dialog closes on the very next frame.
@@ -218,6 +252,7 @@
 	function step(dir: 1 | -1) {
 		if (openIdx === null) return;
 		openIdx = (openIdx + dir + projects.length) % projects.length;
+		seen = Math.max(seen, openIdx + 1);
 		// keep the carousel in step, so closing folds into the right card
 		const el = cardEl(openIdx);
 		if (el) track.scrollTo({ left: el.offsetLeft - track.offsetLeft - 1, behavior: 'auto' });
@@ -263,14 +298,21 @@
 
 					<Flowchart chart={project.chart} delay={(i % 3) * 1400} uid="fc{i}" />
 
-					<p class="foot mono" aria-hidden="true">
-						<span class="stack">{project.stack.join(' · ')}</span>
-					</p>
+					<p class="proof mono">{project.proof}</p>
+					<div class="foot mono">
+						<span class="stack" aria-hidden="true">{project.stack.join(' · ')}</span>
+						<a class="cardrepo" href={project.github} target="_blank" rel="noopener noreferrer"
+							>GitHub ↗<span class="sr-only"> (opens in a new tab)</span></a
+						>
+					</div>
 				</article>
 			</li>
 		{/each}
 	</ul>
-	<div class="rail" aria-hidden="true"><span style="--p: {progress}; --v: {perView / projects.length}"></span></div>
+	<div class="rail-row" aria-hidden="true">
+		<div class="rail"><span style="--f: {seen / projects.length}"></span></div>
+		<span class="explored mono">{pad(seen)} / {pad(projects.length)} explored</span>
+	</div>
 </section>
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
@@ -304,6 +346,7 @@
 						<h3 id="sheet-title">{current.name}</h3>
 						{#if current.note}<span class="note mono">{current.note}</span>{/if}
 						<p class="sheet-tagline font-text">{current.tagline}</p>
+						<a class="repo top link-muted mono" href={current.github} target="_blank" rel="noopener noreferrer">GitHub ↗<span class="sr-only"> (opens in a new tab)</span></a>
 					</header>
 
 					<div class="sheet-grid">
@@ -423,22 +466,34 @@
 		gap: 1.4rem;
 		width: 100%;
 		padding: 1.75rem;
-		/* drawn inside the cell, so the scroller never clips it */
-		outline: 1px solid transparent;
-		outline-offset: -1px;
-		transition: outline-color 0.2s ease, background 0.2s ease;
+		transition: background 0.2s ease;
+	}
+	/* The hover frame sits exactly on the cell's own border (inset -1px from its padding box). Cells
+	   share borders, so moving from one card to the next crossfades the frame along the same line,
+	   instead of two frames a pixel apart flickering past each other. */
+	.track > li::after {
+		content: '';
+		position: absolute;
+		inset: -1px;
+		border: 1px solid var(--hl-stroke);
+		opacity: 0;
+		pointer-events: none;
+		transition: opacity 0.2s ease;
 	}
 	.track > li:hover,
 	.track > li:has(:focus-visible) {
 		z-index: 1;
 	}
+	.track > li:hover::after,
+	.track > li:has(:focus-visible)::after {
+		opacity: 1;
+	}
+	.track > li:has(.toggle:focus-visible)::after {
+		border-color: var(--text);
+	}
 	.card:hover,
 	.card:has(:focus-visible) {
-		outline-color: var(--hl-stroke);
 		background: var(--hl-wash);
-	}
-	.card:has(.toggle:focus-visible) {
-		outline-color: var(--text);
 	}
 	h3 {
 		color: var(--text);
@@ -491,25 +546,70 @@
 		font-size: var(--fs-label);
 		color: var(--text-faint);
 	}
+	.proof {
+		margin: auto 0 -0.6rem;
+		font-size: var(--fs-label);
+		color: var(--hl-text);
+	}
+	.proof + .foot {
+		margin-top: 0;
+	}
+	/* sits above the stretched card button, so it is its own tap target */
+	.cardrepo {
+		position: relative;
+		z-index: 3;
+		flex: none;
+		color: var(--text-muted);
+		text-decoration: none;
+		padding: 0.35rem 0;
+		margin: -0.35rem 0;
+		transition: color 0.2s ease;
+	}
+	.cardrepo:hover,
+	.cardrepo:focus-visible {
+		color: var(--text);
+		text-decoration: underline;
+	}
 	.stack {
 		overflow: hidden;
 		white-space: nowrap;
 		text-overflow: ellipsis;
 	}
-	/* scroll position: a bar the width of the visible share, sliding along a rail */
+	/* loading bar: fills as more projects are explored, one segment per project */
+	.rail-row {
+		display: flex;
+		align-items: center;
+		gap: 1rem;
+		margin-top: 1.25rem;
+	}
 	.rail {
 		position: relative;
-		height: 1px;
-		margin-top: 1.25rem;
+		flex: 1;
+		height: 4px;
+		border-radius: 2px;
+		overflow: hidden;
 		background: var(--line-soft);
 	}
 	.rail span {
 		position: absolute;
-		top: -0.5px;
-		height: 2px;
-		width: calc(var(--v) * 100%);
-		left: calc(var(--p) * (100% - var(--v) * 100%));
+		inset: 0;
+		transform: scaleX(var(--f));
+		transform-origin: left;
+		transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+		will-change: transform;
 		background: var(--hl-stroke);
+	}
+	.rail::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		background: repeating-linear-gradient(90deg, transparent 0 calc(100% / 6 - 2px), var(--bg) calc(100% / 6 - 2px) calc(100% / 6));
+	}
+	.explored {
+		flex: none;
+		font-size: var(--fs-label);
+		font-variant-numeric: tabular-nums;
+		color: var(--text-faint);
 	}
 
 	@media (max-width: 1000px) {
@@ -521,6 +621,9 @@
 		.track {
 			/* one card and a peek of the next, so it reads as swipeable */
 			grid-auto-columns: 86%;
+			/* the peek of the next card fades out instead of being cut mid-word */
+			-webkit-mask-image: linear-gradient(to right, #000 calc(100% - 1.5rem), transparent);
+			mask-image: linear-gradient(to right, #000 calc(100% - 1.5rem), transparent);
 		}
 		.card {
 			padding: 1.5rem 1.25rem;
@@ -574,7 +677,7 @@
 	.panel {
 		display: flex;
 		flex-direction: column;
-		max-height: min(860px, calc(100svh - 3rem));
+		height: min(780px, calc(100svh - 3rem)); /* fixed, so the arrows never jump between projects */
 		background: var(--bg);
 		border: 1px solid var(--hl-stroke);
 		box-shadow: var(--hl-glow), 0 30px 80px -30px rgba(0, 0, 0, 0.5);
@@ -612,6 +715,7 @@
 		border-color: var(--hl-stroke);
 	}
 	.sheet-scroll {
+		min-height: 0;
 		overflow-y: auto;
 		overscroll-behavior: contain;
 	}
@@ -734,6 +838,7 @@
 			margin: auto 0 0;
 		}
 		.panel {
+			height: 92svh;
 			max-height: 92svh;
 			border-width: 1px 0 0;
 		}
@@ -745,6 +850,58 @@
 		}
 		.chart {
 			padding: 1rem;
+		}
+	}
+	.card:active {
+		background: var(--hl-wash);
+	}
+	.repo.top {
+		flex-basis: 100%;
+		margin-top: 0.4rem;
+	}
+	.nav-btn:focus-visible,
+	.close:focus-visible {
+		color: var(--hl-text);
+		border-color: var(--hl-stroke);
+	}
+	/* touch: no hover state to latch after a tap */
+	@media (hover: none) {
+		.track > li:hover::after {
+			opacity: 0;
+		}
+		.track > li:has(:focus-visible)::after {
+			opacity: 1;
+		}
+		.card:hover {
+			background: none;
+		}
+		.card:hover .expand {
+			color: var(--text-faint);
+			transform: none;
+		}
+		.nav-btn:hover:not(:disabled) {
+			color: var(--text-muted);
+			border-color: var(--line);
+		}
+		.close:hover {
+			color: var(--text-muted);
+			border-color: var(--line);
+		}
+	}
+	@media (pointer: coarse) {
+		.nav-btn {
+			width: 2.75rem;
+			height: 2.75rem;
+		}
+		.close {
+			min-height: 2.75rem;
+			padding: 0 0.9rem;
+		}
+		.repo {
+			min-height: 2.75rem;
+		}
+		.sheet-body {
+			padding-bottom: calc(1.25rem + env(safe-area-inset-bottom));
 		}
 	}
 </style>

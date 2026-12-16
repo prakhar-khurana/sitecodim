@@ -266,29 +266,52 @@
 						shades[i] = shadeOf(light ? 0.6 : 0.25);
 						continue;
 					}
-					// Flat props (mic, podium) are drawn as a thin line: only the cells on their top edge, with a
-					// glyph that follows the edge's slope, so the mic boom is one stroke instead of a thick band.
+					// Flat props are drawn as one thin stroke. Thin parts (the mic boom and head) follow their
+					// centreline, so the stroke sits on the real boom, joins the head and has no stair-step gaps;
+					// thick ones (the podium) keep only their top edge.
 					const x = i % cols;
 					const y = (i / cols) | 0;
 					const prop = (xx: number, yy: number) =>
 						xx >= 0 && yy >= 0 && xx < cols && yy < rows && inside[yy * cols + xx] === 1 ? 1 : 0;
-					if (prop(x, y - 1)) {
+					// run of prop cells through (x, y) along one axis: [start, length]
+					const run = (vertical: boolean) => {
+						let a = 0, b = 0;
+						while (vertical ? prop(x, y - a - 1) : prop(x - a - 1, y)) a++;
+						while (vertical ? prop(x, y + b + 1) : prop(x + b + 1, y)) b++;
+						return { a, len: a + b + 1 };
+					};
+					const v = run(true);
+					const h = run(false);
+					const thin = Math.min(v.len, h.len) <= 7;
+					if (!thin) {
+						// thick prop: top edge only
+						if (v.a > 0) {
+							chars[i] = ' ';
+							shades[i] = '';
+							continue;
+						}
+						chars[i] = '-';
+						shades[i] = shadeOf(light ? 0.65 : 0.3);
+						continue;
+					}
+					// thin prop: the cell must be mid-run along its shorter axis (vertical for shallow strokes,
+					// horizontal for steep ones), so the stroke is one cell wide at any angle
+					const axisV = v.len <= h.len;
+					const rn = axisV ? v : h;
+					if (rn.a !== Math.floor((rn.len - 1) / 2)) {
 						chars[i] = ' ';
 						shades[i] = '';
 						continue;
 					}
-					// the top edge in a nearby column: the closest row (within 4) where a prop starts
-					const topAt = (xx: number) => {
-						for (let k = 0; k <= 4; k++)
-							for (const yy of [y - k, y + k])
-								if (prop(xx, yy) && !prop(xx, yy - 1)) return yy;
-						return null;
-					};
-					const lt = topAt(x - 2) ?? topAt(x - 1);
-					const rt = topAt(x + 2) ?? topAt(x + 1);
-					const span = (topAt(x - 2) != null ? 2 : 1) + (topAt(x + 2) != null ? 2 : 1);
-					const deg =
-						lt != null && rt != null ? (Math.atan2((lt - rt) * cellH, span * cellW) * 180) / Math.PI : 90; // y up
+					// direction: principal axis of the prop cells around this one (true on-screen units)
+					let sxx = 0, syy = 0, sxy = 0, cnt = 0;
+					for (let dy = -3; dy <= 3; dy++)
+						for (let dx = -3; dx <= 3; dx++)
+							if (prop(x + dx, y + dy)) {
+								const ux = dx * cellW, uy = -dy * cellH; // y up
+								sxx += ux * ux; syy += uy * uy; sxy += ux * uy; cnt++;
+							}
+					const deg = cnt > 2 ? (0.5 * Math.atan2(2 * sxy, sxx - syy) * 180) / Math.PI : 90;
 					chars[i] = edgeGlyph(((deg % 180) + 180) % 180);
 					shades[i] = shadeOf(light ? 0.65 : 0.3);
 					continue;
@@ -446,8 +469,13 @@
 		}
 		boot();
 
+		let lastW = 0;
 		const ro = new ResizeObserver(() => {
 			if (!source) return;
+			// only a real width change needs the expensive resample (not a mobile URL-bar height change)
+			const w = Math.round(canvas!.clientWidth);
+			if (w === lastW) return;
+			lastW = w;
 			sample();
 			drawAll(performance.now());
 		});
@@ -480,20 +508,29 @@
 		const pct = (v: number) => Math.min(100, Math.max(0, v * 100)).toFixed(1);
 		return `${pct((e.clientX - r.left) / r.width)}% ${pct((e.clientY - r.top) / r.height)}%`;
 	}
+	let openRaf = 0;
 	function open(at: string) {
 		if (!photoUrl) return;
+		cancelAnimationFrame(openRaf);
+		if (revealed) {
+			// re-entering mid-close: keep the transition on and grow from where the clip is now
+			animateClip = true;
+			clip = `circle(150% at ${at})`;
+			return;
+		}
 		animateClip = false;
 		clip = `circle(0% at ${at})`;
 		revealed = true;
 		// next frame: animate out to cover the whole square (corner distance ≈ 142% of half-size)
-		requestAnimationFrame(() =>
-			requestAnimationFrame(() => {
+		openRaf = requestAnimationFrame(() => {
+			openRaf = requestAnimationFrame(() => {
 				animateClip = true;
 				clip = `circle(150% at ${at})`;
-			})
-		);
+			});
+		});
 	}
 	function close(at: string) {
+		cancelAnimationFrame(openRaf); // a pending open must not undo this close
 		animateClip = true;
 		clip = `circle(0% at ${at})`;
 		revealed = false;
@@ -510,8 +547,14 @@
 		if (revealed) close('50% 50%');
 		else open('50% 50%');
 	}
+	let down = { x: 0, y: 0, t: 0 };
+	function onDown(e: PointerEvent) {
+		down = { x: e.clientX, y: e.clientY, t: performance.now() };
+	}
 	function onTap(e: PointerEvent) {
 		if (e.pointerType === 'mouse') return;
+		// the end of a scroll swipe is not a tap
+		if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 10 || performance.now() - down.t > 500) return;
 		if (revealed) close(pointAt(e));
 		else open(pointAt(e));
 	}
@@ -526,6 +569,7 @@
 	tabindex="0"
 	onpointerenter={onEnter}
 	onpointerleave={onLeave}
+	onpointerdown={onDown}
 	onpointerup={onTap}
 	onkeydown={onKey}
 	onblur={() => revealed && close('50% 50%')}
@@ -571,6 +615,11 @@
 		/* phosphor bloom: a tight halo plus a wide soft one */
 		filter: drop-shadow(0 0 1px rgba(43, 168, 74, 0.6)) drop-shadow(0 0 5px rgba(43, 168, 74, 0.16));
 	}
+	@media (max-width: 800px) {
+		canvas {
+			filter: drop-shadow(0 0 1.5px rgba(43, 168, 74, 0.55)); /* one blur pass, not two, on phone GPUs */
+		}
+	}
 	/* CRT scanlines and a soft vignette: over the ASCII, under the revealed photo */
 	.ascii::after {
 		content: '';
@@ -607,6 +656,9 @@
 		height: auto;
 		object-fit: cover;
 		object-position: 50% 25%;
+	}
+	.photo-frame {
+		will-change: clip-path;
 	}
 	.photo-frame.animate {
 		transition: clip-path 0.75s cubic-bezier(0.65, 0, 0.35, 1);

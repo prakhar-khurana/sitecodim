@@ -13,6 +13,9 @@ export const theme = writable<Theme>(initial());
 
 export function setTheme(t: Theme) {
 	const root = document.documentElement;
+	// brief global colour transition so everything switches together, not in a mixed-state flash
+	root.classList.add('theme-fade');
+	setTimeout(() => root.classList.remove('theme-fade'), 320);
 	if (t === 'light') root.dataset.theme = 'light';
 	else delete root.dataset.theme;
 	document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t === 'light' ? '#F0F7F4' : '#040F0F');

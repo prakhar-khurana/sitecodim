@@ -89,6 +89,63 @@ export const rce = build(
 	]
 );
 
+// ---------------------------------------------------------------- Smart Switch Router
+export const router = build(
+	[
+		{ id: 'prompt', c: 0, r: 0, label: 'prompt' },
+		{ id: 'cache', c: 0, r: 1, label: 'cached?', kind: 'decision' },
+		{ id: 'hit', c: 0, r: 2, label: 'cache hit', kind: 'end' },
+		{ id: 'tag', c: 1, r: 1, label: 'tag + filter' },
+		{ id: 'score', c: 1, r: 0, label: 'cost score' },
+		{ id: 'call', c: 2, r: 0, label: 'route call' },
+		{ id: 'ok', c: 2, r: 1, label: 'answer ok?', kind: 'decision' },
+		{ id: 'pack', c: 1, r: 2, label: 'pack + ↑tier' },
+		{ id: 'reply', c: 2, r: 2, label: 'reply', kind: 'end' }
+	],
+	[
+		{ id: 'p-c', pts: [['prompt', 'b'], ['cache', 't']] },
+		{ id: 'c-h', pts: [['cache', 'b'], ['hit', 't']], label: 'yes', at: { x: 49, y: 113 } },
+		{ id: 'c-t', pts: [['cache', 'r'], ['tag', 'l']], label: 'no', at: { x: 90, y: ROW[1] - 4 } },
+		{ id: 't-s', pts: [['tag', 't'], ['score', 'b']] },
+		{ id: 's-r', pts: [['score', 'r'], ['call', 'l']] },
+		{ id: 'r-o', pts: [['call', 'b'], ['ok', 't']] },
+		{ id: 'o-y', pts: [['ok', 'b'], ['reply', 't']], label: 'yes', at: { x: 261, y: 113 } },
+		{
+			id: 'o-p',
+			pts: [['ok', 'l'], { x: 204, y: ROW[1] }, { x: 204, y: MID_12 }, { x: COL[1], y: MID_12 }, ['pack', 't']],
+			label: 'no',
+			at: { x: 173, y: MID_12 - 4 }
+		},
+		{ id: 'p-y', pts: [['pack', 'r'], ['reply', 'l']] }
+	],
+	[
+		[
+			{ n: 'prompt', out: 'build 3-target calc' },
+			{ n: 'cache', e: 'p-c', out: 'miss' },
+			{ n: 'tag', e: 'c-t', out: 'hard build · drop 4k cap' },
+			{ n: 'score', e: 't-s', out: 'wait $50/h → haiku+skill' },
+			{ n: 'call', e: 's-r', out: 'haiku · caveman -54%' },
+			{ n: 'ok', e: 'r-o', out: 'canary broke · conf 0.42' },
+			{ n: 'pack', e: 'o-p', out: 'signed pack → sonnet' },
+			{ n: 'reply', e: 'p-y', out: '✓ passed · outcome logged' }
+		],
+		[
+			{ n: 'prompt', out: 'explain worker pool' },
+			{ n: 'cache', e: 'p-c', out: 'hmac valid' },
+			{ n: 'hit', e: 'c-h', out: '✓ 0 tokens · $0.00' }
+		],
+		[
+			{ n: 'prompt', out: 'fix README · mode=watch' },
+			{ n: 'cache', e: 'p-c', out: 'miss' },
+			{ n: 'tag', e: 'c-t', out: 'chore · trivial · local' },
+			{ n: 'score', e: 't-s', out: 'wait $0/h → free local' },
+			{ n: 'call', e: 's-r', out: 'qwen2.5:3b · $0.00' },
+			{ n: 'ok', e: 'r-o', out: 'verified · outcome saved' },
+			{ n: 'reply', e: 'o-y', out: '✓ done · $0.00' }
+		]
+	]
+);
+
 // ---------------------------------------------------------------- Dark web threat intelligence
 export const darkweb = build(
 	[

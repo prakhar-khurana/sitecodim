@@ -89,11 +89,12 @@ nerd stuff ...... pokémon, dragons, hot wheels, anime`,
 and rap from kanye, mf doom and eminem.
 
 type \`play\` to see what's spinning right now.`,
-		'projects/rce-sentinel.md': `RCE-Sentinel (in development) · Python
-Open-source pre-commit tool that blocks remote code execution bugs before they land:
-dependency advisories -> AST/taint analysis -> lint/regex rules -> LLM judge.
-181-item evaluation harness across 23 languages.
-> open rce-sentinel`,
+		'projects/smart-switch-router.md': `Smart Switch Router · Python, SQLite, Ollama
+A local LLM proxy that picks the cheapest model likely to get it right:
+price + waiting time + chance of a redo. Signed answer cache, signed
+context handoffs between models. 90% best picks on a 172-prompt benchmark.
+Also runs RCE-Sentinel, a pre-commit gate for RCE bugs.
+> open smart-switch-router`,
 		'projects/dark-web-threat-intel.md': `Dark Web Threat Intelligence Platform · Python, FastAPI, Tor/SOCKS5
 Crawls, indexes and scores unstructured threat data from dark web sources over Tor,
 with batched local LLMs producing 5 deep analysis reports per minute.
@@ -118,7 +119,7 @@ the state rotate on the Bloch sphere.
 found one? \`submit PK{...}\`.   stuck? \`hint\`.   progress? \`flags\`.`
 	};
 	const links: Record<string, string> = {
-		'rce-sentinel': 'https://github.com/prakhar-khurana/smart-switch-router',
+		'smart-switch-router': 'https://github.com/prakhar-khurana/smart-switch-router',
 		'dark-web-threat-intel': 'https://github.com/prakhar-khurana/goodgame',
 		pokelang: 'https://github.com/prakhar-khurana/pokelang',
 		'plc-secure-checker': 'https://github.com/prakhar-khurana/iwillkms',
@@ -450,8 +451,20 @@ entry ...... Often seen staring at a wall for minutes before climbing it.
 		terminalOpen.set(false);
 	}
 
+	// stay mounted through the exit animation, then unmount
+	let mounted = $state(false);
+	let unmountTimer: ReturnType<typeof setTimeout> | undefined;
+	$effect(() => {
+		clearTimeout(unmountTimer);
+		if ($terminalOpen) mounted = true;
+		else if (mounted) unmountTimer = setTimeout(() => (mounted = false), 170);
+		return () => clearTimeout(unmountTimer);
+	});
+
 	$effect(() => {
 		if ($terminalOpen) {
+			const a = document.activeElement as HTMLElement | null;
+			if (a && a !== inputEl && !a.closest('.term')) lastFocus = a; // so closing returns focus to the opener
 			if (!greeted) {
 				greeted = true;
 				print('pksh 1.0 · type `help` to see what I can do', 'dim');
@@ -471,6 +484,17 @@ entry ...... Often seen staring at a wall for minutes before climbing it.
 
 	onMount(() => {
 		initCtf();
+
+		// keep the terminal above the phone keyboard (iOS does not resize the layout viewport)
+		const vv = window.visualViewport;
+		const syncVv = () => {
+			if (!vv) return;
+			document.documentElement.style.setProperty('--vvh', `${vv.height}px`);
+			document.documentElement.style.setProperty('--vvt', `${vv.offsetTop}px`);
+		};
+		syncVv();
+		vv?.addEventListener('resize', syncVv);
+		vv?.addEventListener('scroll', syncVv);
 
 		const onGlobalKey = (e: KeyboardEvent) => {
 			if (e.key === 'Escape' && get(terminalOpen)) {
@@ -502,15 +526,17 @@ entry ...... Often seen staring at a wall for minutes before climbing it.
 
 		return () => {
 			window.removeEventListener('keydown', onGlobalKey);
+			vv?.removeEventListener('resize', syncVv);
+			vv?.removeEventListener('scroll', syncVv);
 			clearInterval(eqTimer);
 		};
 	});
 </script>
 
-{#if $terminalOpen}
+{#if mounted}
 	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-	<div class="backdrop" onclick={close}></div>
-	<div class="term" role="dialog" aria-modal="true" aria-label="Terminal">
+	<div class="backdrop" class:closing={!$terminalOpen} onclick={close}></div>
+	<div class="term" class:closing={!$terminalOpen} role="dialog" aria-modal="true" aria-label="Terminal">
 		<div class="bar term-font">
 			<span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
 			<span class="title">{root ? 'root' : 'guest'}@pk: ~</span>
@@ -532,6 +558,8 @@ entry ...... Often seen staring at a wall for minutes before climbing it.
 					type={pendingSudo !== null ? 'password' : 'text'}
 					autocomplete="off"
 					autocapitalize="off"
+					autocorrect="off"
+					enterkeyhint="go"
 					spellcheck="false"
 				/>
 			</form>
@@ -545,7 +573,31 @@ entry ...... Often seen staring at a wall for minutes before climbing it.
 		inset: 0;
 		z-index: 900;
 		background: rgba(0, 0, 0, 0.55);
-		backdrop-filter: blur(2px);
+		animation: fade-in 0.16s ease-out;
+	}
+	.backdrop.closing {
+		animation: fade-out 0.15s ease-in forwards;
+		pointer-events: none;
+	}
+	.term.closing {
+		animation: pop-out 0.15s ease-in forwards;
+		pointer-events: none;
+	}
+	@keyframes fade-in {
+		from {
+			opacity: 0;
+		}
+	}
+	@keyframes fade-out {
+		to {
+			opacity: 0;
+		}
+	}
+	@keyframes pop-out {
+		to {
+			opacity: 0;
+			scale: 0.98;
+		}
 	}
 	.term-font {
 		font-family: var(--terminal);
@@ -560,10 +612,10 @@ entry ...... Often seen staring at a wall for minutes before climbing it.
 		position: fixed;
 		z-index: 901;
 		left: 50%;
-		top: 50%;
+		top: calc(var(--vvt, 0px) + var(--vvh, 100svh) / 2);
 		translate: -50% -50%;
 		width: min(760px, calc(100vw - 2rem));
-		height: min(480px, calc(100svh - 6rem));
+		height: min(480px, calc(var(--vvh, 100svh) - 2rem));
 		display: flex;
 		flex-direction: column;
 		background: var(--term-bg);
@@ -632,6 +684,23 @@ entry ...... Often seen staring at a wall for minutes before climbing it.
 		font-variant-ligatures: none;
 		font-feature-settings: 'liga' 0, 'calt' 0;
 		cursor: text;
+	}
+	.screen {
+		overscroll-behavior: contain;
+	}
+	/* iOS zooms the page when a field under 16px is focused */
+	@media (pointer: coarse) {
+		.screen,
+		input {
+			font-size: 16px;
+		}
+		.line.art {
+			white-space: pre;
+			overflow-x: auto;
+		}
+		.x {
+			padding: 0.4rem 0.8rem;
+		}
 	}
 	.line {
 		margin: 0;

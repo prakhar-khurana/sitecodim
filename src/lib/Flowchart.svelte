@@ -42,7 +42,8 @@
 			new Promise<void>((res) => {
 				const go = () => {
 					if (!alive) return;
-					if (!visible || document.visibilityState !== 'visible') timer = setTimeout(go, 400);
+							const paused = !big && document.documentElement.classList.contains('sheet-open'); // hidden behind the open sheet
+					if (!visible || paused || document.visibilityState !== 'visible') timer = setTimeout(go, 400);
 					else res();
 				};
 				timer = setTimeout(go, ms);
@@ -208,8 +209,8 @@
 		stroke-dashoffset: 0;
 	}
 	.elabel {
-		font-size: 7px;
-		fill: var(--ghost);
+		font-size: 7.5px;
+		fill: var(--node-dim);
 		transition: fill 0.3s ease;
 	}
 	.elabel.on {
@@ -223,7 +224,7 @@
 		transition: stroke 0.3s ease, fill 0.3s ease;
 	}
 	.node text {
-		font-size: 8.5px;
+		font-size: 9px;
 		text-anchor: middle;
 		fill: var(--node-dim);
 		transition: fill 0.3s ease;
