@@ -615,7 +615,8 @@
 				// rest only when passing THROUGH a role on the way somewhere further (a hard free
 				// scroll), never before setting off: a new target starts the climb on the same frame
 				const holding = atRole && !quickFlag && d !== 0 && now < dwellUntil;
-				const want = Math.min(3.6, 2.4 + Math.max(0, Math.abs(d) - S) * 0.35);
+				// a jump (a tapped role) scrambles there fast; a swipe climbs at a human pace
+				const want = quickFlag ? 11 : Math.min(3.6, 2.4 + Math.max(0, Math.abs(d) - S) * 0.35);
 				pace += (want - pace) * Math.min(1, dt * 6);
 				if (!holding && d !== 0) {
 					const v = Math.sign(d) * pace * dt;

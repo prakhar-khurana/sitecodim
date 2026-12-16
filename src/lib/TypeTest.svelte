@@ -561,7 +561,6 @@
 		border: 1px solid var(--line);
 		background: rgba(var(--tint-rgb), 0.015);
 		padding: 0.9rem 1.25rem 1.25rem;
-		min-height: calc(3 * 2.4em + 6.2rem);
 		font-size: clamp(1.05rem, 2.4vw, 1.35rem);
 	}
 	.stats {

@@ -122,7 +122,16 @@
 	let openOnArrival: number | null = null;
 	let jumping = $state(false);
 
+	let jumpTarget: number | null = null;
 	function reach(i: number) {
+		// on a jump the card already shows the destination: holds passed on the way don't flash theirs
+		if (jumpTarget !== null) {
+			if (i !== jumpTarget) return;
+			jumpTarget = null;
+			jumping = false;
+			clearTimeout(lockT);
+			lockT = setTimeout(unlock, 140);
+		}
 		active = i;
 		if (stepTarget === i) {
 			clearTimeout(lockT);
@@ -155,16 +164,36 @@
 	}
 
 	// tapping a role's hold, label or card: the current role opens or closes its details;
-	// another role is climbed to and opens on arrival
-	function pick(i: number) {
+	// another role is jumped to directly (and, from the wall, opens on arrival)
+	function pick(i: number, openIt = true) {
 		if (i === active) {
 			expanded = expanded === i ? null : i;
 			return;
 		}
-		openOnArrival = i;
+		openOnArrival = openIt ? i : null;
+		jumpTo(i);
+	}
+	// Straight to a role, however far: the card and pill switch now, the page glides there, and the
+	// climber scrambles up (or down) the route at speed without stopping at the holds in between.
+	function jumpTo(i: number) {
+		clearTimeout(lockT);
+		locked = true;
+		steering = true;
+		stepTarget = i;
+		jumpTarget = i;
 		jumping = true;
-		setTimeout(() => (jumping = false), 5000);
-		climbTo(i);
+		active = i;
+		if (expanded !== null && openOnArrival !== i) expanded = null;
+		progress = i;
+		lockT = setTimeout(() => {
+			jumpTarget = null;
+			jumping = false;
+			unlock();
+		}, 3000);
+		scrollToY(roleY(i), 420, () => {
+			steering = false;
+			measure();
+		});
 	}
 
 	// the page scroll position at which role i is resting
@@ -175,9 +204,6 @@
 		// land a little into the role's resting stretch
 		const p = (i + 0.15) / (n - 1 + TAIL);
 		return trackTop - stickyTop + p * scrollable + 1;
-	}
-	function climbTo(i: number) {
-		window.scrollTo({ top: roleY(i) });
 	}
 	// the span of page scroll over which the stage is pinned
 	function pinSpan() {
@@ -255,13 +281,30 @@
 		measure();
 
 		let lastWheel = 0;
+		let lastAbs = 0;
+		let lastDir = 0;
+		let lastStep = 0;
+		let armed = true;
 		const onWheel = (e: WheelEvent) => {
 			if (e.ctrlKey || Math.abs(e.deltaY) < Math.abs(e.deltaX) || !inSpan() || overCard(e.target)) return;
 			e.preventDefault();
 			const now = performance.now();
-			const quiet = now - lastWheel > 140; // trackpad inertia keeps the stream alive: wait for a gap
+			const a = Math.abs(e.deltaY);
+			// A new push starts after a pause (a mouse wheel), or when the deltas jump up again on top of
+			// a fading stream (a trackpad: its inertia never pauses, so a second swipe lands mid-stream).
+			// A swipe's own run-up also rises, so a rise only counts a while after the last step.
+			const pause = now - lastWheel > 140;
+			const surge = a > 8 && a > lastAbs * 1.6 && now - lastStep > 350;
+			if (pause || surge || Math.sign(e.deltaY) !== lastDir) armed = true;
 			lastWheel = now;
-			if (quiet && Math.abs(e.deltaY) > 2) step(e.deltaY > 0 ? 1 : -1);
+			lastAbs = a;
+			lastDir = Math.sign(e.deltaY);
+			// stays armed through a lock, so a swipe made while the climber is still moving isn't lost
+			if (armed && a > 2 && !locked) {
+				armed = false;
+				lastStep = now;
+				step(e.deltaY > 0 ? 1 : -1);
+			}
 		};
 		let tStart = 0, tY = 0, tActive = false, tDone = false;
 		const onTouchStart = (e: TouchEvent) => {
@@ -350,7 +393,7 @@
 		<div class="stage" bind:this={stage}>
 			<div class="switcher" role="group" aria-label="Jump to a role" bind:this={switcherEl}>
 				{#each switcher as s}
-					<button class="pill mono" class:on={s.i === active} aria-pressed={s.i === active} aria-label={s.full} onclick={() => s.i !== active && pick(s.i)}>{s.label}</button>
+					<button class="pill mono" class:on={s.i === active} aria-pressed={s.i === active} aria-label={s.full} onclick={() => s.i !== active && pick(s.i, false)}>{s.label}</button>
 				{/each}
 			</div>
 			<div class="wallbox" aria-hidden="true">
@@ -723,6 +766,31 @@
 			-webkit-mask-image: linear-gradient(to right, transparent, #000 0.9rem, #000 calc(100% - 0.9rem), transparent);
 			mask-image: linear-gradient(to right, transparent, #000 0.9rem, #000 calc(100% - 0.9rem), transparent);
 			border-bottom: 1px solid var(--line-soft);
+		}
+		/* an opened role becomes a sheet over the wall: the whole stage to read in, not a slot */
+		.switcher {
+			position: relative;
+			z-index: 4;
+			background: var(--surface);
+		}
+		.cards.expanded {
+			position: absolute;
+			inset: 0;
+			z-index: 3;
+			padding: 3.9rem 1.25rem 2.5rem;
+			-webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 2rem), transparent);
+			mask-image: linear-gradient(to bottom, #000 calc(100% - 2rem), transparent);
+			animation: sheet 0.38s cubic-bezier(0.2, 0.8, 0.2, 1);
+		}
+		.cards.expanded .role .bullets li {
+			font-size: 0.84rem;
+			line-height: 1.6;
+		}
+		@keyframes sheet {
+			from {
+				opacity: 0;
+				transform: translateY(24px);
+			}
 		}
 		.switcher::-webkit-scrollbar {
 			display: none;

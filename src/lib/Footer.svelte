@@ -138,18 +138,24 @@
 			dpr = Math.min(devicePixelRatio || 1, 2);
 			W = Math.round(stage.clientWidth);
 			if (W < 40) return;
-			pitch = Math.max(4, Math.round(W / 200));
+			// a finer grid on small screens, so the strokes keep several dots of weight
+			pitch = W < 600 ? 3 : Math.max(4, Math.round(W / 200));
 			// rasterise the word at full size, then read it down to one sample per cell
 			const probe = document.createElement('canvas').getContext('2d')!;
-			const font = (p: number) => `900 ${p}px "Arial Black","Helvetica Neue",Arial,sans-serif`;
+			// iPhones (and many Androids) have no Arial Black. There the fallback is drawn with a fat
+			// outline as well, so the word is as heavy as on a desktop.
+			const widthIn = (f: string) => ((probe.font = f), probe.measureText('PRAKHAR').width);
+			const hasBlack = widthIn('100px "Arial Black", monospace') !== widthIn('100px monospace');
+			const font = (p: number) => (hasBlack ? `900 ${p}px "Arial Black", sans-serif` : `900 ${p}px "Helvetica Neue", Helvetica, Arial, sans-serif`);
+			const fatten = hasBlack ? 0 : 0.085; // outline width, in em
 			const gap = Math.round(W * 0.012), capW = pitch * 10; // room for the caret block
 			const letters = [...WORD], track = 0.055; // letter-spacing, in em
 			probe.font = font(100);
-			const adv = letters.map((c) => probe.measureText(c).width / 100); // advance per px of font size
+			const adv = letters.map((c) => probe.measureText(c).width / 100 + fatten); // advance per px of font size
 			const fs = (W - capW - gap * 1.5) / (adv.reduce((a, v) => a + v, 0) + track * (letters.length - 1));
 			probe.font = font(fs);
-			const capH = probe.measureText('P').actualBoundingBoxAscent;
-			const sy = W < 600 ? 2.6 : 1.3;
+			const capH = probe.measureText('P').actualBoundingBoxAscent + fatten * fs;
+			const sy = W < 600 ? 1.7 : 1.3;
 			H = Math.round(capH * sy + pitch * 4);
 			stage.style.height = H + 'px';
 			cols = Math.floor(W / pitch);
@@ -166,8 +172,15 @@
 			b.translate(0, rows * pitch - pitch * 2);
 			b.scale(1, sy);
 			let lx = 0;
+			if (fatten) {
+				b.strokeStyle = '#fff';
+				b.lineJoin = 'round';
+				b.lineWidth = fatten * fs;
+			}
 			letters.forEach((c, i) => {
-				b.fillText(c, lx, 0);
+				const x = lx + (fatten * fs) / 2;
+				b.fillText(c, x, 0);
+				if (fatten) b.strokeText(c, x, 0);
 				lx += (adv[i] + track) * fs;
 			});
 			b.restore();
